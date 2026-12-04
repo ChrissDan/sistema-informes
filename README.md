@@ -117,6 +117,9 @@ Una misma persona puede ser publicador, usuario del sistema y conductor. El **te
 - Los teléfonos son de **9 dígitos** (Perú): los campos solo aceptan números, recortan a 9, quitan un prefijo +51 y el servidor rechaza cualquier otro largo.
 - En *Avance y Bitácora* cada territorio es una tarjeta **plegada** (título, avance y estado); al desplegarla muestra fechas, vueltas, manzanas y el botón de bitácora. Siempre se dibujan plegadas, y la paginación aparece arriba y abajo.
 
+### Historial de cada territorio
+Al abrir la bitácora de un territorio se puede **filtrar** por vuelta, conductor, turno, estado y rango de fecha de registro, y **ordenar** por vuelta (1 → última, por defecto, o al revés), por fecha de registro o por conductor. El orden elegido se recuerda; al ordenar por vuelta, una línea separa cada una.
+
 ### Formato S-13 (Territorios → *Formato S-13*)
 En las hojas de continuación, la *Última fecha* solo aparece en los territorios que tienen vueltas en esa hoja. Al descargar se elige **Continuo** (como la hoja de Google Sheets: todas las vueltas sin cortar en septiembre, 19 territorios por hoja, vueltas 5-8 en la hoja siguiente y el año de servicio de la primera asignación en el encabezado) o **Año de servicio**. Genera el *Registro de asignación de territorio* con el diseño del formato oficial (A4, 20 territorios por hoja, 4 asignaciones por territorio, nombre arriba y fechas de asignación y término abajo), para el **año de servicio elegido** arriba (septiembre a agosto). Si un territorio tiene más de 4 asignaciones en el año, se agrega otra hoja y la columna *Última fecha en que se completó* continúa desde la anterior (`public/js/s13.js`).
 
