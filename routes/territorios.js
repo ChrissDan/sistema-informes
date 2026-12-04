@@ -510,7 +510,7 @@ router.get('/api/territorios/s13', soloGlobal, async (req, res) => {
                     conductor_inicio: primero.conductor_nombre,
                     fecha_inicio: primero.fecha,
                     conductor_cierre: terminado ? ultimo.conductor_nombre : '',
-                    fecha_cierre: terminado ? (ultimo.fecha_cierre || ultimo.fecha) : (ultimo.fecha_cierre || null),
+                    fecha_cierre: terminado ? ((lista.filter(r => r.fecha_cierre).pop() || {}).fecha_cierre || ultimo.fecha_registro || ultimo.fecha) : null,
                     completadas: manzComp.size,
                     total_manzanas: t.cantidad_manzanas,
                     terminado

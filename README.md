@@ -117,6 +117,9 @@ Una misma persona puede ser publicador, usuario del sistema y conductor. El **te
 - Los teléfonos son de **9 dígitos** (Perú): los campos solo aceptan números, recortan a 9, quitan un prefijo +51 y el servidor rechaza cualquier otro largo.
 - En *Avance y Bitácora* cada territorio es una tarjeta **plegada** (título, avance y estado); al desplegarla muestra fechas, vueltas, manzanas y el botón de bitácora. Siempre se dibujan plegadas, y la paginación aparece arriba y abajo.
 
+### Formato S-13 (Territorios → *Formato S-13*)
+Genera el *Registro de asignación de territorio* con el diseño del formato oficial (A4, 20 territorios por hoja, 4 asignaciones por territorio, nombre arriba y fechas de asignación y término abajo), para el **año de servicio elegido** arriba (septiembre a agosto). Si un territorio tiene más de 4 asignaciones en el año, se agrega otra hoja y la columna *Última fecha en que se completó* continúa desde la anterior (`public/js/s13.js`).
+
 ### Importar avances desde WhatsApp (solo super admin)
 En *Territorios → Avance y Bitácora* el botón **Importar de WhatsApp** lee el chat exportado del grupo (*Exportar chat → Sin multimedia*, `.txt` o `.zip`) y propone los avances de territorio:
 - El chat se analiza **en el navegador** (`public/js/whatsapp-parser.js`); al servidor solo llegan los avances que revisas y guardas, nunca el texto de los mensajes.
