@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../lib/db');
 const { msgErr, limpiarTelefono, telefonoValido, MSG_TELEFONO } = require('../lib/constantes');
 const { soloAdmin, soloGlobal } = require('../lib/auth');
+const { nombreCorto, resolutorNombreCorto } = require('../lib/nombres');
 
 const router = express.Router();
 
@@ -239,11 +240,18 @@ router.get('/api/territorios/:id/manzanas', soloGlobal, async (req, res) => {
 router.get('/api/conductores', soloGlobal, async (req, res) => {
     try {
         // telefono = el del publicador vinculado (fuente única) o, si no hay vínculo, el propio del conductor
-        const [rows] = await pool.query(`SELECT c.id, c.publicador_id, c.nombre, c.activo, COALESCE(NULLIF(p.telefono, ''), c.telefono) AS telefono
+        const [rows] = await pool.query(`SELECT c.id, c.publicador_id, c.nombre, c.nombre_corto, c.activo, COALESCE(NULLIF(p.telefono, ''), c.telefono) AS telefono
             FROM conductores c LEFT JOIN publicadores p ON p.id = c.publicador_id ORDER BY c.activo DESC, c.nombre ASC`);
-        res.json(rows);
+        res.json(rows.map(r => ({ ...r, nombre_corto_auto: nombreCorto(r.nombre) })));
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
+
+// Nombre corto escrito a mano (solo si viene en la petición; vacío = volver al automático)
+async function guardarNombreCorto(conductorId, valor) {
+    if (valor === undefined) return;
+    const limpio = String(valor || '').trim().slice(0, 60);
+    await pool.query('UPDATE conductores SET nombre_corto = ? WHERE id = ?', [limpio || null, conductorId]);
+}
 
 // Guarda el teléfono donde corresponde: en el publicador vinculado o, si no hay, en el propio conductor
 async function guardarTelefonoConductor(conductorId, publicadorId, telefono) {
@@ -262,6 +270,7 @@ router.post('/api/conductores', soloAdmin, async (req, res) => {
     if (!nombre || !String(nombre).trim()) return res.status(400).json({ ok: false, msg: 'El nombre del conductor es obligatorio.' });
     try {
         const [r] = await pool.query('INSERT INTO conductores (publicador_id, nombre, activo) VALUES (?, ?, 1)', [publicador_id || null, String(nombre).trim()]);
+        await guardarNombreCorto(r.insertId, req.body.nombre_corto);
         await guardarTelefonoConductor(r.insertId, publicador_id || null, req.body.telefono === undefined ? undefined : limpiarTelefono(req.body.telefono));
         res.json({ ok: true });
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
@@ -273,6 +282,7 @@ router.put('/api/conductores/:id', soloAdmin, async (req, res) => {
     if (!nombre || !String(nombre).trim()) return res.status(400).json({ ok: false, msg: 'El nombre del conductor es obligatorio.' });
     try {
         await pool.query('UPDATE conductores SET publicador_id = ?, nombre = ? WHERE id = ?', [publicador_id || null, String(nombre).trim(), req.params.id]);
+        await guardarNombreCorto(req.params.id, req.body.nombre_corto);
         await guardarTelefonoConductor(req.params.id, publicador_id || null, req.body.telefono === undefined ? undefined : limpiarTelefono(req.body.telefono));
         res.json({ ok: true });
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
@@ -483,6 +493,8 @@ router.get('/api/territorios/s13', soloGlobal, async (req, res) => {
     try {
         const [territorios] = await pool.query('SELECT * FROM territorios ORDER BY CAST(numero AS UNSIGNED) ASC, numero ASC');
         const [bitacora] = await pool.query('SELECT * FROM bitacora_territorios ORDER BY fecha ASC, id ASC');
+        const [conductores] = await pool.query('SELECT id, nombre, nombre_corto FROM conductores');
+        const corto = resolutorNombreCorto(conductores);
         const data = territorios.map(t => {
             const regs = bitacora.filter(b => b.territorio_id === t.id);
             const ciclosMap = {};
@@ -508,6 +520,7 @@ router.get('/api/territorios/s13', soloGlobal, async (req, res) => {
                 return {
                     ciclo: Number(cNum),
                     conductor_inicio: primero.conductor_nombre,
+                    conductor_inicio_corto: corto(primero.conductor_id, primero.conductor_nombre),
                     fecha_inicio: primero.fecha,
                     conductor_cierre: terminado ? ultimo.conductor_nombre : '',
                     fecha_cierre: terminado ? ((lista.filter(r => r.fecha_cierre).pop() || {}).fecha_cierre || ultimo.fecha_registro || ultimo.fecha) : null,

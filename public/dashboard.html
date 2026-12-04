@@ -713,6 +713,7 @@
                                 <thead>
                                     <tr>
                                         <th>Nombre del Conductor</th>
+                                        <th>Nombre corto (S-13)</th>
                                         <th>Teléfono</th>
                                         <th>Estado</th>
                                         <th class="admin-only">Acciones</th>
@@ -1275,6 +1276,10 @@
             <div class="col-span-2">
                 <label>Nombre del Conductor</label>
                 <input name="nombre" id="inputNombreConductor" required placeholder="Ej: Hno. Juan Pérez">
+            </div>
+            <div class="col-span-2">
+                <label>Nombre corto <span class="label-hint">(Cómo sale en el S-13. Vacío = primer nombre y primer apellido)</span></label>
+                <input name="nombre_corto" id="inputNombreCortoConductor" maxlength="60" placeholder="Ej: Juan Pérez">
             </div>
             <div class="col-span-2">
                 <label>Teléfono <span class="label-hint">(Se usa en el programa de predicación; si eliges un publicador se guarda en su ficha)</span></label>

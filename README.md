@@ -118,10 +118,12 @@ Una misma persona puede ser publicador, usuario del sistema y conductor. El **te
 - En *Avance y Bitácora* cada territorio es una tarjeta **plegada** (título, avance y estado); al desplegarla muestra fechas, vueltas, manzanas y el botón de bitácora. Siempre se dibujan plegadas, y la paginación aparece arriba y abajo.
 
 ### Formato S-13 (Territorios → *Formato S-13*)
-Genera el *Registro de asignación de territorio* con el diseño del formato oficial (A4, 20 territorios por hoja, 4 asignaciones por territorio, nombre arriba y fechas de asignación y término abajo), para el **año de servicio elegido** arriba (septiembre a agosto). Si un territorio tiene más de 4 asignaciones en el año, se agrega otra hoja y la columna *Última fecha en que se completó* continúa desde la anterior (`public/js/s13.js`).
+Al descargar se elige **Continuo** (como la hoja de Google Sheets: todas las vueltas sin cortar en septiembre, 19 territorios por hoja, vueltas 5-8 en la hoja siguiente y el año de servicio de la primera asignación en el encabezado) o **Año de servicio**. Genera el *Registro de asignación de territorio* con el diseño del formato oficial (A4, 20 territorios por hoja, 4 asignaciones por territorio, nombre arriba y fechas de asignación y término abajo), para el **año de servicio elegido** arriba (septiembre a agosto). Si un territorio tiene más de 4 asignaciones en el año, se agrega otra hoja y la columna *Última fecha en que se completó* continúa desde la anterior (`public/js/s13.js`).
 
 ### Descargar la bitácora en Excel
 En *Territorios → Avance y Bitácora* el botón **Descargar Excel** genera un `.xlsx` con los registros que se están viendo (**respeta los filtros**): fechas como fechas reales de Excel, manzanas completas e incompletas en columnas separadas, encabezado fijo y autofiltro (`public/js/bitacora-excel.js`; la librería ExcelJS se carga solo al usar el botón).
+
+En el S-13 cada conductor sale con su **nombre corto**: por defecto el primer nombre y el primer apellido (`lib/nombres.js`); si no es el que usa el hermano, se corrige en *Territorios → Conductores → Nombre corto* (columna `conductores.nombre_corto`, se crea sola). La bitácora conserva el nombre completo.
 
 ### Importar avances desde WhatsApp (solo super admin)
 En *Territorios → Avance y Bitácora* el botón **Importar de WhatsApp** lee el chat exportado del grupo (*Exportar chat → Sin multimedia*, `.txt` o `.zip`) y propone los avances de territorio:

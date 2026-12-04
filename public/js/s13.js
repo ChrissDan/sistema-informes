@@ -1,7 +1,9 @@
 // S-13 "Registro de asignación de territorio" con el mismo diseño del formato original (A4, 20 territorios por hoja,
 // 4 asignaciones por territorio). Las medidas (en puntos) salen del formato que se usaba hasta ahora.
+// Dos modos: "continuo" (como la hoja de Google Sheets: todas las vueltas seguidas, 19 territorios por hoja,
+// vueltas 5-8 en la hoja siguiente) y por año de servicio (20 territorios por hoja).
 const S13 = {
-    ancho: 595.28, filasPorHoja: 20, ciclosPorHoja: 4,
+    ancho: 595.28, filasPorHoja: 20, filasContinuo: 19, ciclosPorHoja: 4,
     xIzq: 34, xNum: 69.5, xUlt: 133, anchoGrupo: 106.7,
     yTabla: 108.5, ySub: 125, yFilas: 145.8, altoFila: 31.6
 };
@@ -13,11 +15,15 @@ function s13Fecha(v) {
 function s13Iso(v) { return /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''; }
 function s13Nombre(n) { return String(n || '').replace(/^\s*(hnos?|hnas?)\.?\s+/i, '').trim(); }
 
-// Convierte la respuesta de /api/territorios/s13 en las filas del año de servicio (sept. del año anterior a agosto)
+// Convierte la respuesta de /api/territorios/s13 en las filas del S-13.
+// Con año: solo ese año de servicio (sept. del año anterior a agosto). Sin año (continuo): todas las vueltas.
 function s13Filas(data, anio) {
+    const activos = data.filter(it => it.territorio && it.territorio.activo !== 0);
+    const enOrden = it => [...(it.ciclos || [])].sort((a, b) => a.ciclo - b.ciclo);
+    if (!anio) return activos.map(it => ({ numero: String(it.territorio.numero), ultima: '', ciclos: enOrden(it) }));
     const desde = `${anio - 1}-09-01`, hasta = `${anio}-08-31`;
-    return data.filter(it => it.territorio && it.territorio.activo !== 0).map(it => {
-        const ciclos = [...(it.ciclos || [])].sort((a, b) => a.ciclo - b.ciclo);
+    return activos.map(it => {
+        const ciclos = enOrden(it);
         const delAnio = ciclos.filter(c => s13Iso(c.fecha_inicio) <= hasta && (!s13Iso(c.fecha_cierre) || s13Iso(c.fecha_cierre) >= desde));
         // última vez que se completó ANTES de lo que se lista
         const previos = ciclos.filter(c => s13Iso(c.fecha_cierre) && s13Iso(c.fecha_cierre) < desde).map(c => s13Iso(c.fecha_cierre)).sort();
@@ -25,11 +31,17 @@ function s13Filas(data, anio) {
     });
 }
 
-// Páginas: cada bloque de 20 territorios; si alguno tiene más de 4 asignaciones se agrega otra hoja del mismo bloque
-function s13Paginas(filas) {
+// Año de servicio de la primera asignación (encabezado de la hoja continua)
+function s13AnioInicial(filas) {
+    const primera = filas.flatMap(f => f.ciclos.map(c => s13Iso(c.fecha_inicio))).filter(Boolean).sort()[0];
+    return primera ? Number(primera.slice(0, 4)) + (Number(primera.slice(5, 7)) >= 9 ? 1 : 0) : '';
+}
+
+// Páginas: cada bloque de territorios; si alguno tiene más de 4 asignaciones se agrega otra hoja del mismo bloque
+function s13Paginas(filas, porHoja = S13.filasPorHoja) {
     const paginas = [];
-    for (let i = 0; i < filas.length; i += S13.filasPorHoja) {
-        const bloque = filas.slice(i, i + S13.filasPorHoja);
+    for (let i = 0; i < filas.length; i += porHoja) {
+        const bloque = filas.slice(i, i + porHoja);
         const hojas = Math.max(1, ...bloque.map(f => Math.ceil(f.ciclos.length / S13.ciclosPorHoja)));
         for (let h = 0; h < hojas; h++) {
             paginas.push(bloque.map(f => {
@@ -42,8 +54,10 @@ function s13Paginas(filas) {
     return paginas.length ? paginas : [[]];
 }
 
-function s13Dibujar(doc, filas, anio) {
-    const g = S13, xDer = g.xUlt + g.anchoGrupo * 4;
+function s13Dibujar(doc, filas, anio, porHoja = S13.filasPorHoja) {
+    // la tabla ocupa siempre el mismo alto: con menos filas, cada una es un poco más alta
+    const altoFila = S13.altoFila * S13.filasPorHoja / porHoja, centrado = (altoFila - S13.altoFila) / 2;
+    const g = { ...S13, altoFila, filasPorHoja: porHoja }, xDer = g.xUlt + g.anchoGrupo * 4;
     const yFin = g.yFilas + g.altoFila * g.filasPorHoja;
     const texto = (t, x, y, tam, negrita, anchoMax) => {
         doc.setFont('helvetica', negrita ? 'bold' : 'normal');
@@ -77,13 +91,13 @@ function s13Dibujar(doc, filas, anio) {
         const f = filas[i];
         if (!f) continue;
         const y = g.yFilas + i * g.altoFila;
-        texto(f.numero, cNum, y + 19.5, 11, false);
-        texto(s13Fecha(f.ultima), cUlt, y + 19.5, 11, false, g.xUlt - g.xNum - 6);
+        texto(f.numero, cNum, y + centrado + 19.5, 11, false);
+        texto(s13Fecha(f.ultima), cUlt, y + centrado + 19.5, 11, false, g.xUlt - g.xNum - 6);
         f.ciclos.forEach((c, k) => {
             const x = g.xUlt + k * g.anchoGrupo, mitad = g.anchoGrupo / 2;
-            texto(s13Nombre(c.conductor_inicio), x + mitad, y + 12, 11, false, g.anchoGrupo - 6);
-            texto(s13Fecha(c.fecha_inicio), x + mitad / 2, y + 27.5, 11, false, mitad - 4);
-            texto(s13Fecha(c.fecha_cierre), x + mitad * 1.5, y + 27.5, 11, false, mitad - 4);
+            texto(s13Nombre(c.conductor_inicio_corto || c.conductor_inicio), x + mitad, y + centrado + 12, 11, false, g.anchoGrupo - 6);
+            texto(s13Fecha(c.fecha_inicio), x + mitad / 2, y + centrado + 27.5, 11, false, mitad - 4);
+            texto(s13Fecha(c.fecha_cierre), x + mitad * 1.5, y + centrado + 27.5, 11, false, mitad - 4);
         });
     }
 
@@ -107,22 +121,34 @@ function s13Dibujar(doc, filas, anio) {
     doc.setFontSize(10); doc.text('S-13-S  1/22', 36, 806);
 }
 
+// anio = null genera la hoja continua
 function s13Documento(jsPDF, data, anio) {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-    s13Paginas(s13Filas(data, anio)).forEach((filas, i) => { if (i > 0) doc.addPage(); s13Dibujar(doc, filas, anio); });
+    const todas = s13Filas(data, anio);
+    const porHoja = anio ? S13.filasPorHoja : S13.filasContinuo;
+    const encabezado = anio || s13AnioInicial(todas);
+    s13Paginas(todas, porHoja).forEach((filas, i) => { if (i > 0) doc.addPage(); s13Dibujar(doc, filas, encabezado, porHoja); });
     return doc;
 }
 
 async function descargarS13PDF() {
+    const anio = parseInt(getAnio(), 10);
+    const eleccion = await Swal.fire({
+        title: '¿Cómo quieres el S-13?', icon: 'question',
+        html: '<b>Continuo:</b> todas las vueltas seguidas, como la hoja de Google Sheets.<br><b>Año de servicio:</b> solo de septiembre a agosto.',
+        showDenyButton: true, showCancelButton: true,
+        confirmButtonText: 'Continuo', denyButtonText: `Año de servicio ${anio}`, cancelButtonText: 'Cancelar'
+    });
+    if (!eleccion.isConfirmed && !eleccion.isDenied) return;
+    const continuo = eleccion.isConfirmed;
     try {
         const res = await fetch('/api/territorios/s13');
         const data = await res.json();
         if (!res.ok || !Array.isArray(data)) throw new Error(data.error || 'Respuesta inválida');
-        const anio = parseInt(getAnio(), 10);
-        const doc = s13Documento(window.jspdf.jsPDF, data, anio);
-        const nombre = `S-13_Registro_de_territorio_${anio}.pdf`;
-        if (esMovil()) await entregarArchivo(doc.output('blob'), nombre, `S-13 ${anio} listo`);
-        else { doc.save(nombre); Toast.fire({ icon: 'success', title: `S-13 del año de servicio ${anio} descargado` }); }
+        const doc = s13Documento(window.jspdf.jsPDF, data, continuo ? null : anio);
+        const nombre = `S-13_Registro_de_territorio_${continuo ? 'completo' : anio}.pdf`;
+        if (esMovil()) await entregarArchivo(doc.output('blob'), nombre, 'S-13 listo');
+        else { doc.save(nombre); Toast.fire({ icon: 'success', title: continuo ? 'S-13 continuo descargado' : `S-13 del año de servicio ${anio} descargado` }); }
     } catch (e) {
         console.error(e);
         Swal.fire('Error', 'No se pudo generar el PDF S-13.', 'error');

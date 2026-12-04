@@ -10,7 +10,7 @@ async function cargarConductoresData() {
         const tbody = document.getElementById('tablaConductores');
         if (!tbody) return;
         if (cacheConductores.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:#8f8f8f;">No hay conductores registrados.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#8f8f8f;">No hay conductores registrados.</td></tr>';
             return;
         }
         tbody.innerHTML = '';
@@ -22,6 +22,7 @@ async function cargarConductoresData() {
             tbody.innerHTML += `
                 <tr>
                     <td><strong>${esc(c.nombre)}</strong></td>
+                    <td>${esc(c.nombre_corto || c.nombre_corto_auto || '-')}</td>
                     <td>${esc(c.telefono || '-')}</td>
                     <td>${c.activo === 0 ? '<span class="badge badge-gray">INACTIVO</span>' : '<span class="badge badge-si">ACTIVO</span>'}</td>
                     <td class="admin-only" style="display:${isAdmin ? 'table-cell' : 'none'}">${acciones}</td>
@@ -318,6 +319,7 @@ async function resetFormConductor() {
     const f = document.getElementById('formConductor');
     if (!f) return;
     f.reset();
+    document.getElementById('inputNombreCortoConductor').placeholder = 'Ej: Juan Pérez';
     document.getElementById('conductorId').value = '';
     const sel = document.getElementById('selectPubConductor');
     if (sel) {
@@ -347,6 +349,9 @@ async function editarConductor(id) {
     await resetFormConductor();
     document.getElementById('conductorId').value = obj.id;
     document.getElementById('inputNombreConductor').value = obj.nombre;
+    const corto = document.getElementById('inputNombreCortoConductor');
+    corto.value = obj.nombre_corto || '';
+    corto.placeholder = obj.nombre_corto_auto || 'Ej: Juan Pérez';
     document.getElementById('inputTelConductor').value = soloDigitosTel(obj.telefono);
     if (obj.publicador_id) document.getElementById('selectPubConductor').value = obj.publicador_id;
     abrirModal('conductor', id);
@@ -675,7 +680,7 @@ document.getElementById('formConductor')?.addEventListener('submit', async (e) =
     const res = await fetch(id ? `/api/conductores/${id}` : '/api/conductores', {
         method: id ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ publicador_id: sel.value || null, nombre, telefono: document.getElementById('inputTelConductor').value })
+        body: JSON.stringify({ publicador_id: sel.value || null, nombre, nombre_corto: document.getElementById('inputNombreCortoConductor').value, telefono: document.getElementById('inputTelConductor').value })
     });
     const json = await res.json();
     if (res.ok && json.ok) {
