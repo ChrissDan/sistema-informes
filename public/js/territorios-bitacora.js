@@ -174,10 +174,8 @@ function parseDetalleManzanasRowCliente(b) {
     return { map, completas, incompletas };
 }
 
-function renderTablaBitacoraFiltrada() {
-    const tbody = document.getElementById('tablaBitacoraTerritorios');
-    if (!tbody) return;
-
+// Registros de la bitácora que pasan los filtros de la tabla (los usan la pantalla y la descarga en Excel)
+function filtrarBitacora() {
     const elReg = document.getElementById('fBitFechaReg');
     const fRegFrom = elReg?.dataset.from || '';
     const fRegTo = elReg?.dataset.to || '';
@@ -198,7 +196,7 @@ function renderTablaBitacoraFiltrada() {
     const fCond = document.getElementById('fBitConductor')?.value || '';
     const fEstTerr = document.getElementById('fBitEstTerr')?.value || '';
 
-    const filtrados = cacheBitacoraTerr.filter(b => {
+    return cacheBitacoraTerr.filter(b => {
         const fechaStr = b.fecha ? String(b.fecha).split('T')[0] : '';
         const esCierreEst = b.estado_territorio === 'CIERRE' || b.estado_territorio === 'INICIO - CIERRE';
         const fechaCierreRaw = b.fecha_cierre ? String(b.fecha_cierre).split('T')[0] : (esCierreEst ? fechaStr : '');
@@ -237,6 +235,12 @@ function renderTablaBitacoraFiltrada() {
         if (fEstTerr && b.estado_territorio !== fEstTerr) return false;
         return true;
     });
+}
+
+function renderTablaBitacoraFiltrada() {
+    const tbody = document.getElementById('tablaBitacoraTerritorios');
+    if (!tbody) return;
+    const filtrados = filtrarBitacora();
 
     if (filtrados.length === 0) {
         tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:24px; color:#8f8f8f;">No se encontraron registros con los filtros seleccionados.</td></tr>';

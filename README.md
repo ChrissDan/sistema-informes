@@ -120,6 +120,9 @@ Una misma persona puede ser publicador, usuario del sistema y conductor. El **te
 ### Formato S-13 (Territorios → *Formato S-13*)
 Genera el *Registro de asignación de territorio* con el diseño del formato oficial (A4, 20 territorios por hoja, 4 asignaciones por territorio, nombre arriba y fechas de asignación y término abajo), para el **año de servicio elegido** arriba (septiembre a agosto). Si un territorio tiene más de 4 asignaciones en el año, se agrega otra hoja y la columna *Última fecha en que se completó* continúa desde la anterior (`public/js/s13.js`).
 
+### Descargar la bitácora en Excel
+En *Territorios → Avance y Bitácora* el botón **Descargar Excel** genera un `.xlsx` con los registros que se están viendo (**respeta los filtros**): fechas como fechas reales de Excel, manzanas completas e incompletas en columnas separadas, encabezado fijo y autofiltro (`public/js/bitacora-excel.js`; la librería ExcelJS se carga solo al usar el botón).
+
 ### Importar avances desde WhatsApp (solo super admin)
 En *Territorios → Avance y Bitácora* el botón **Importar de WhatsApp** lee el chat exportado del grupo (*Exportar chat → Sin multimedia*, `.txt` o `.zip`) y propone los avances de territorio:
 - El chat se analiza **en el navegador** (`public/js/whatsapp-parser.js`); al servidor solo llegan los avances que revisas y guardas, nunca el texto de los mensajes.
