@@ -46,8 +46,11 @@ function s13Paginas(filas, porHoja = S13.filasPorHoja) {
         for (let h = 0; h < hojas; h++) {
             paginas.push(bloque.map(f => {
                 const ini = h * S13.ciclosPorHoja;
-                const anterior = h === 0 ? f.ultima : s13Iso((f.ciclos.slice(0, ini).filter(c => s13Iso(c.fecha_cierre)).pop() || {}).fecha_cierre) || f.ultima;
-                return { numero: f.numero, ultima: anterior, ciclos: f.ciclos.slice(ini, ini + S13.ciclosPorHoja) };
+                const ciclos = f.ciclos.slice(ini, ini + S13.ciclosPorHoja);
+                let anterior = f.ultima;
+                // en las hojas siguientes, la fecha solo se anota en los territorios que continúan en esa hoja
+                if (h > 0) anterior = ciclos.length ? s13Iso((f.ciclos.slice(0, ini).filter(c => s13Iso(c.fecha_cierre)).pop() || {}).fecha_cierre) || f.ultima : '';
+                return { numero: f.numero, ultima: anterior, ciclos };
             }));
         }
     }
