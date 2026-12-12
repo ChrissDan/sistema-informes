@@ -145,6 +145,24 @@ async function cargarBitacoraTerritorios() {
     } catch (e) { console.error(e); }
 }
 
+// Fecha en que se cerró la vuelta a la que pertenece un registro (vacía si la vuelta sigue abierta).
+// Todos los registros de una vuelta terminada muestran esa fecha, no solo el de cierre.
+let bitCierresCache = { lista: null, total: -1, mapa: null };
+function fechaCierreVueltaBit(b) {
+    if (bitCierresCache.lista !== cacheBitacoraTerr || bitCierresCache.total !== cacheBitacoraTerr.length) {
+        const mapa = {};
+        cacheBitacoraTerr.forEach(r => {
+            const cierra = r.estado_territorio === 'CIERRE' || r.estado_territorio === 'INICIO - CIERRE';
+            const dia = (v) => (v ? String(v).split('T')[0] : '');
+            const fecha = dia(r.fecha_cierre) || (cierra ? (dia(r.fecha_registro) || dia(r.fecha)) : '');
+            const k = r.territorio_id + ':' + (r.ciclo || 1);
+            if (fecha && (!mapa[k] || fecha > mapa[k])) mapa[k] = fecha;
+        });
+        bitCierresCache = { lista: cacheBitacoraTerr, total: cacheBitacoraTerr.length, mapa };
+    }
+    return bitCierresCache.mapa[b.territorio_id + ':' + (b.ciclo || 1)] || '';
+}
+
 function parseDetalleManzanasRowCliente(b) {
     const map = {};
     if (b && b.manzanas_detalle) {
@@ -199,8 +217,7 @@ function filtrarBitacora() {
 
     return cacheBitacoraTerr.filter(b => {
         const fechaStr = b.fecha ? String(b.fecha).split('T')[0] : '';
-        const esCierreEst = b.estado_territorio === 'CIERRE' || b.estado_territorio === 'INICIO - CIERRE';
-        const fechaCierreRaw = b.fecha_cierre ? String(b.fecha_cierre).split('T')[0] : (esCierreEst ? fechaStr : '');
+        const fechaCierreRaw = fechaCierreVueltaBit(b);
         const fechaRegStr = b.fecha_registro ? String(b.fecha_registro).split('T')[0] : (fechaCierreRaw || fechaStr);
 
         if (fRegFrom || fRegTo) {
@@ -251,8 +268,7 @@ function renderTablaBitacoraFiltrada() {
     tbody.innerHTML = '';
     filtrados.forEach(b => {
         const fechaStr = b.fecha ? String(b.fecha).split('T')[0] : '-';
-        const esCierreEst = b.estado_territorio === 'CIERRE' || b.estado_territorio === 'INICIO - CIERRE';
-        const fechaCierreRaw = b.fecha_cierre ? String(b.fecha_cierre).split('T')[0] : (esCierreEst ? fechaStr : '');
+        const fechaCierreRaw = fechaCierreVueltaBit(b);
         const fechaRegStr = b.fecha_registro ? String(b.fecha_registro).split('T')[0] : (fechaCierreRaw || fechaStr);
         const fechaCierreHtml = fechaCierreRaw ? `<span class="badge badge-si">${fechaCierreRaw}</span>` : '<span style="color:#8f8f8f; font-size:0.8rem;">En curso</span>';
         const { completas, incompletas } = parseDetalleManzanasRowCliente(b);

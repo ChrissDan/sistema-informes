@@ -21,8 +21,7 @@ function bxFecha(v) {
 }
 
 function bxFila(b, detalle) {
-    const cierra = b.estado_territorio === 'CIERRE' || b.estado_territorio === 'INICIO - CIERRE';
-    const cierre = b.fecha_cierre || (cierra ? b.fecha : null);
+    const cierre = fechaCierreVueltaBit(b);
     return [
         bxFecha(b.fecha_registro || cierre || b.fecha),
         bxFecha(b.fecha),

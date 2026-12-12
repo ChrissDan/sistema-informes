@@ -272,8 +272,7 @@ function renderBitTerr() {
 // Una fila del historial; "separa" marca dónde empieza otra vuelta
 function filaBitTerr(b, t, separa) {
     const fechaStr = b.fecha ? String(b.fecha).split('T')[0] : '-';
-    const esCierreEst = b.estado_territorio === 'CIERRE' || b.estado_territorio === 'INICIO - CIERRE';
-    const fechaCierreRaw = b.fecha_cierre ? String(b.fecha_cierre).split('T')[0] : (esCierreEst ? fechaStr : '');
+    const fechaCierreRaw = fechaCierreVueltaBit(b);
     const fechaRegStr = b.fecha_registro ? String(b.fecha_registro).split('T')[0] : (fechaCierreRaw || fechaStr);
     const fechaCierreHtml = fechaCierreRaw ? `<span class="badge badge-si">${fechaCierreRaw}</span>` : '<span style="color:#8f8f8f; font-size:0.8rem;">En curso</span>';
     const { completas, incompletas } = parseDetalleManzanasRowCliente(b);
