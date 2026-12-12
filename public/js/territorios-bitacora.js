@@ -145,6 +145,12 @@ async function cargarBitacoraTerritorios() {
     } catch (e) { console.error(e); }
 }
 
+// Fecha dentro de una cápsula de color: azul = inicio, verde = cierre, gris = sin fecha (vuelta en curso)
+function capsulaFechaBit(fecha, tipo) {
+    if (!fecha || fecha === '-') return '<span class="badge badge-fecha badge-gray">En curso</span>';
+    return `<span class="badge badge-fecha ${tipo === 'inicio' ? 'badge-grp' : 'badge-si'}">${esc(fecha)}</span>`;
+}
+
 // Fecha en que se cerró la vuelta a la que pertenece un registro (vacía si la vuelta sigue abierta).
 // Todos los registros de una vuelta terminada muestran esa fecha, no solo el de cierre.
 let bitCierresCache = { lista: null, total: -1, mapa: null };
@@ -270,7 +276,7 @@ function renderTablaBitacoraFiltrada() {
         const fechaStr = b.fecha ? String(b.fecha).split('T')[0] : '-';
         const fechaCierreRaw = fechaCierreVueltaBit(b);
         const fechaRegStr = b.fecha_registro ? String(b.fecha_registro).split('T')[0] : (fechaCierreRaw || fechaStr);
-        const fechaCierreHtml = fechaCierreRaw ? `<span class="badge badge-si">${fechaCierreRaw}</span>` : '<span style="color:#8f8f8f; font-size:0.8rem;">En curso</span>';
+        const fechaCierreHtml = capsulaFechaBit(fechaCierreRaw, 'cierre');
         const { completas, incompletas } = parseDetalleManzanasRowCliente(b);
         let badgeManz = '';
         if (completas.length > 0 && incompletas.length > 0) {
@@ -297,7 +303,7 @@ function renderTablaBitacoraFiltrada() {
         tbody.innerHTML += `
             <tr>
                 <td><span style="color:#64748b; font-weight:500;">${fechaRegStr}</span></td>
-                <td>${fechaStr}</td>
+                <td>${capsulaFechaBit(fechaStr, 'inicio')}</td>
                 <td>${fechaCierreHtml}</td>
                 <td><strong>Territorio ${esc(b.territorio_numero)}</strong></td>
                 <td><span class="badge badge-gray">Vuelta #${b.ciclo}</span></td>

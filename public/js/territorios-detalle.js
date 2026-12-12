@@ -30,7 +30,7 @@ async function abrirModalBitacoraTerritorio(terrId) {
         else modalBody.firstChild.remove();
     }
 
-    if (modalBox) modalBox.classList.add('modal-wide');
+    if (modalBox) modalBox.classList.add('modal-wide', 'modal-xl');
     modalTitle.innerHTML = `<i class="fa-solid fa-map-location-dot"></i> Territorio ${esc(t.numero)}${t.nombre ? ' · ' + esc(t.nombre) : ''} — Bitácora y Estado`;
 
     // Filtrar registros de la bitácora general solo de este territorio
@@ -134,7 +134,7 @@ async function abrirModalBitacoraTerritorio(terrId) {
 
             <!-- TABLA DE HISTORIAL DE BITÁCORA DEL TERRITORIO -->
             <div class="table-container" style="max-height:45vh; overflow-y:auto;">
-                <table style="width:100%;">
+                <table class="bit-terr-tabla" style="width:100%;">
                     <thead>
                         <tr>
                             <th>Fecha Reg.</th>
@@ -220,7 +220,7 @@ function htmlFiltrosBitTerr(registros) {
         ${select('estado', 'Estado', unicos(b => b.estado_territorio))}
         ${fecha('desde', 'Registro desde')}
         ${fecha('hasta', 'Registro hasta')}
-        <label>Ordenar por
+        <label class="bit-terr-orden">Ordenar por
             <select class="bit-col-filter" onchange="cambiarOrdenBitTerr(this.value)">
                 ${BIT_TERR_ORDENES.map(([v, n]) => `<option value="${v}" ${bitTerr.orden === v ? 'selected' : ''}>${n}</option>`).join('')}
             </select></label>
@@ -274,7 +274,7 @@ function filaBitTerr(b, t, separa) {
     const fechaStr = b.fecha ? String(b.fecha).split('T')[0] : '-';
     const fechaCierreRaw = fechaCierreVueltaBit(b);
     const fechaRegStr = b.fecha_registro ? String(b.fecha_registro).split('T')[0] : (fechaCierreRaw || fechaStr);
-    const fechaCierreHtml = fechaCierreRaw ? `<span class="badge badge-si">${fechaCierreRaw}</span>` : '<span style="color:#8f8f8f; font-size:0.8rem;">En curso</span>';
+    const fechaCierreHtml = capsulaFechaBit(fechaCierreRaw, 'cierre');
     const { completas, incompletas } = parseDetalleManzanasRowCliente(b);
     let badgeManz = '';
     if (completas.length > 0 && incompletas.length > 0) {
@@ -303,7 +303,7 @@ function filaBitTerr(b, t, separa) {
     return `
                 <tr class="${separa ? 'bit-vuelta-inicio' : ''}">
                     <td><span style="color:#64748b; font-weight:500;">${fechaRegStr}</span></td>
-                    <td>${fechaStr}</td>
+                    <td>${capsulaFechaBit(fechaStr, 'inicio')}</td>
                     <td>${fechaCierreHtml}</td>
                     <td><span class="badge badge-gray">Vuelta #${b.ciclo}</span></td>
                     <td>Manz. <strong>${b.manzanas}</strong></td>
@@ -332,7 +332,7 @@ async function abrirFormularioRegistroAvanceTerritorio(terrId) {
         formsContainer.appendChild(modalBody.firstChild);
     }
 
-    if (modalBox) modalBox.classList.remove('modal-wide');
+    if (modalBox) modalBox.classList.remove('modal-wide', 'modal-xl');
     modalTitle.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Registrar Avance en Territorio ${t ? t.numero : ''}`;
 
     await resetFormBitacora();

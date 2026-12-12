@@ -126,6 +126,8 @@ En las hojas de continuación, la *Última fecha* solo aparece en los territorio
 ### Descargar la bitácora en Excel
 En *Territorios → Avance y Bitácora* el botón **Descargar Excel** genera un `.xlsx` con los registros que se están viendo (**respeta los filtros**): fechas como fechas reales de Excel, manzanas completas e incompletas en columnas separadas, encabezado fijo y autofiltro (`public/js/bitacora-excel.js`; la librería ExcelJS se carga solo al usar el botón).
 
+Las fechas van en cápsulas de color: **azul** la de inicio y **verde** la de cierre ("En curso" en gris).
+
 En la bitácora, la *Fecha cierre* de cada registro es la de **cierre de su vuelta**: todos los registros de una vuelta terminada la muestran, y "En curso" solo aparece si la vuelta sigue abierta.
 
 En el S-13 cada conductor sale con su **nombre corto**: por defecto el primer nombre y el primer apellido (`lib/nombres.js`); si no es el que usa el hermano, se corrige en *Territorios → Conductores → Nombre corto* (columna `conductores.nombre_corto`, se crea sola). La bitácora conserva el nombre completo.
