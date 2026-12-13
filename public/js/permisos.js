@@ -51,7 +51,8 @@ const nivel = (clave) => yo.esSuper ? 'D' : ((yo.permisos || {})[clave] || 'O');
 const visible = (clave) => nivel(clave) !== 'O';
 const permitido = (clave) => nivel(clave) === 'D' || nivel(clave) === 'P';
 // Las pantallas de "Mi Servicio" no son módulos: cada una depende de una acción de "servicio"
-const VISTAS_SERVICIO = { servicio: 'servicio.ver', miinforme: 'servicio.informe', noencasa: 'servicio.no_en_casa' };
+const VISTAS_SERVICIO = { servicio: 'servicio.ver', miinforme: 'servicio.informe', horas: 'servicio.horas', revisitas: 'servicio.revisitas',
+    estudios: 'servicio.estudios', noencasa: 'servicio.no_en_casa' };
 const veModulo = (modulo) => modulo === 'configuracion' ? yo.esSuper : visible(VISTAS_SERVICIO[modulo] || `${modulo}.ver`);
 
 // Botón generado desde JavaScript: no aparece si está oculto y sale desactivado si es "solo ve"
@@ -64,7 +65,7 @@ function conPermiso(clave, html) {
 
 const veAccionesTerr = () => visible('territorios.editar') || visible('territorios.eliminar');
 // Si el Dashboard está oculto para el perfil, se entra por el primer módulo que sí ve
-const primeraVista = () => ['dashboard', 'informes', 'reuniones', 'publicadores', 'territorios', 'reportes', 'usuarios', 'cierres', 'miinforme', 'noencasa'].find(veModulo);
+const primeraVista = () => ['dashboard', 'informes', 'reuniones', 'publicadores', 'territorios', 'reportes', 'usuarios', 'cierres', 'miinforme', 'horas', 'revisitas', 'estudios', 'noencasa'].find(veModulo);
 
 // Elementos fijos del HTML marcados con data-perm="modulo.accion" (y data-solo-todos = exige todos los grupos)
 function aplicarPermisos() {

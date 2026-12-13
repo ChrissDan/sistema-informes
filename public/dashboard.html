@@ -68,6 +68,12 @@
             <li data-mod="servicio" class="nav-seccion">Mi Servicio</li>
             <li data-mod="miinforme"><a onclick="showView('miinforme'); toggleSidebar(false)" id="nav-miinforme"><i
                         class="fa-solid fa-file-pen"></i> Mi informe</a></li>
+            <li data-mod="horas"><a onclick="showView('horas'); toggleSidebar(false)" id="nav-horas"><i
+                        class="fa-solid fa-stopwatch"></i> Horas</a></li>
+            <li data-mod="revisitas"><a onclick="showView('revisitas'); toggleSidebar(false)" id="nav-revisitas"><i
+                        class="fa-solid fa-comments"></i> Revisitas</a></li>
+            <li data-mod="estudios"><a onclick="showView('estudios'); toggleSidebar(false)" id="nav-estudios"><i
+                        class="fa-solid fa-book-open"></i> Estudios</a></li>
             <li data-mod="noencasa"><a onclick="showView('noencasa'); toggleSidebar(false)" id="nav-noencasa"><i
                         class="fa-solid fa-door-closed"></i> No en casa</a></li>
         </ul>
@@ -991,7 +997,7 @@
 
             <!-- CIERRES -->
             <div id="view-miinforme" class="section-view">
-                <div class="card nocasa-estrecho"><p id="miInformeAviso" class="nocasa-vacio" style="display:none"></p>
+                <div class="card srv-estrecho"><p id="miInformeAviso" class="srv-vacio" style="display:none"></p>
                 <div id="miInformeContenido">
                     <div class="card-header-flex"><h3 id="miInformeTitulo">Mi informe</h3><span id="miInformeEstado" class="badge badge-gray"></span></div>
                     <form id="formMiInforme">
@@ -1005,10 +1011,11 @@
                         </div>
                         <label>Comentarios <span class="label-hint">(Opcional)</span></label>
                         <textarea name="comentarios" rows="2" maxlength="500"></textarea>
+                        <p id="miSugerido" class="srv-lugar"></p>
                         <button type="submit" class="btn-primary" id="btnEnviarMiInforme" data-perm="servicio.informe" style="margin-top:14px;">Enviar mi informe</button>
                     </form>
                 </div></div>
-                <div class="card nocasa-estrecho" style="margin-top:20px;">
+                <div class="card srv-estrecho" style="margin-top:20px;">
                     <h3>Mi historial del año</h3>
                     <div class="table-container"><table>
                         <thead><tr><th>Mes</th><th>Participé</th><th>Horas</th><th>Cursos</th></tr></thead>
@@ -1017,18 +1024,56 @@
                 </div>
             </div>
 
+            <div id="view-horas" class="section-view">
+                <div class="card srv-estrecho">
+                    <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
+                        <button type="button" class="btn-add-new" data-perm="servicio.horas" onclick="nuevoRegistro('horas', { fecha: hoyLocal() })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
+                    <div class="form-grid srv-filtros"><div><label>Mes</label><input type="month" id="horasMes" onchange="pintarHoras()"></div></div>
+                    <p id="horasTotal" class="srv-total"></p>
+                    <div id="horasLista"></div>
+                </div>
+            </div>
+
+            <div id="view-revisitas" class="section-view">
+                <div class="card srv-estrecho">
+                    <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
+                        <button type="button" class="btn-add-new" data-perm="servicio.revisitas" onclick="nuevoRegistro('revisita', { fecha: hoyLocal() })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
+                    <div class="form-grid srv-filtros">
+                        <div><label>Nombre</label><input id="revNombre" placeholder="Buscar nombre" oninput="pintarRevisitas()"></div>
+                        <div><label>Calle</label><input id="revCalle" placeholder="Buscar calle" oninput="pintarRevisitas()"></div>
+                        <div><label>Volver desde</label><input type="date" id="revDesde" onchange="pintarRevisitas()"></div>
+                        <div><label>Volver hasta</label><input type="date" id="revHasta" onchange="pintarRevisitas()"></div>
+                    </div>
+                    <div class="srv-barra"><button type="button" class="btn-cancel" onclick="limpiarFiltrosRevisitas()">Limpiar filtros</button></div>
+                    <div id="revisitasLista"></div>
+                </div>
+            </div>
+
+            <div id="view-estudios" class="section-view">
+                <div class="card srv-estrecho">
+                    <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
+                        <button type="button" class="btn-add-new" data-perm="servicio.estudios" onclick="nuevoRegistro('estudio')"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
+                    <div class="form-grid srv-filtros">
+                        <div><label>Nombre</label><input id="estNombre" placeholder="Buscar nombre" oninput="pintarEstudios()"></div>
+                        <div><label>Estado</label><select id="estEstado" onchange="pintarEstudios()"><option value="">(Todos)</option><option value="ACTIVO">Activos</option><option value="SUSPENDIDO">Suspendidos</option></select></div>
+                    </div>
+                    <p id="estudiosTotal" class="srv-total"></p>
+                    <div id="estudiosLista"></div>
+                </div>
+            </div>
+
             <div id="view-noencasa" class="section-view">
-                <div class="card nocasa-estrecho">
+                <div class="card srv-estrecho">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estas direcciones</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="nuevoNoCasa()"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
-                    <div class="form-grid">
+                    <div class="form-grid srv-filtros">
                         <div><label>Desde</label><input type="date" id="noCasaDesde" onchange="pintarNoCasa()"></div>
                         <div><label>Hasta</label><input type="date" id="noCasaHasta" onchange="pintarNoCasa()"></div>
                         <div><label>Territorio</label><select id="noCasaTerritorio" onchange="pintarNoCasa()"><option value="">(Todos)</option></select></div>
                         <div><label>Calle</label><input id="noCasaCalle" placeholder="Buscar calle" oninput="pintarNoCasa()"></div>
                     </div>
-                    <div class="nocasa-barra">
-                        <label class="nocasa-todos"><input type="checkbox" id="noCasaTodos" onchange="marcarTodosNoCasa(this.checked)"> <span id="noCasaCuenta"></span></label>
+                    <div class="srv-barra">
+                        <label class="srv-todos"><input type="checkbox" id="noCasaTodos" onchange="marcarTodosNoCasa(this.checked)"> <span id="noCasaCuenta"></span></label>
                         <button type="button" class="btn-cancel" onclick="limpiarFiltrosNoCasa()">Limpiar filtros</button>
                         <button type="button" class="btn-cancel" id="noCasaCopiar" onclick="copiarNoCasa()"><i class="fa-solid fa-copy"></i> Copiar</button>
                         <button type="button" class="btn-primary" id="noCasaWhatsapp" onclick="compartirNoCasa()"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
@@ -1054,9 +1099,55 @@
 
     <!-- FORMULARIOS OCULTOS -->
     <div id="formsContainer" style="display:none;">
+        <!-- FORMULARIOS: HORAS, REVISITAS Y ESTUDIOS -->
+        <form id="formHoras" class="form-layout">
+            <div class="col-span-2"><label>Fecha</label><input type="date" name="fecha" required></div>
+            <div class="col-span-1"><label>Horas</label><input name="horas" type="number" min="0" max="24" inputmode="numeric" placeholder="0"></div>
+            <div class="col-span-1"><label>Minutos</label><input name="mins" type="number" min="0" max="59" inputmode="numeric" placeholder="0"></div>
+            <div class="col-span-2"><label>Nota <span class="label-hint">(Opcional)</span></label><input name="nota" maxlength="300"></div>
+            <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.horas"><i class="fa-solid fa-floppy-disk"></i> Guardar</button></div>
+        </form>
+
+        <form id="formRevisita" class="form-layout">
+            <div class="col-span-1"><label>Nombre</label><input name="nombre" maxlength="100"></div>
+            <div class="col-span-1"><label>Teléfono <span class="label-hint">(Opcional)</span></label><input name="telefono" type="tel" maxlength="20" inputmode="tel"></div>
+            <div class="col-span-2"><label>Dirección</label><input name="direccion" maxlength="150"></div>
+            <div class="col-span-2"><label>Ubicación en Maps</label>
+                <input name="ubicacion" type="url" maxlength="300" placeholder="Pega el enlace o usa tu ubicación">
+                <button type="button" class="btn-cancel" onclick="usarMiUbicacion(this)" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación</button></div>
+            <div class="col-span-1"><label>Fecha de la conversación</label><input type="date" name="fecha"></div>
+            <div class="col-span-1"><label>Próxima visita</label><input type="datetime-local" name="proxima"></div>
+            <div class="col-span-2"><label>Tema o texto tratado</label><textarea name="tema" rows="2" maxlength="500"></textarea></div>
+            <div class="col-span-2"><label>Pregunta pendiente</label><input name="pregunta" maxlength="300"></div>
+            <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.revisitas"><i class="fa-solid fa-floppy-disk"></i> Guardar</button></div>
+        </form>
+
+        <form id="formEstudio" class="form-layout">
+            <div class="col-span-1"><label>Nombre</label><input name="nombre" maxlength="100"></div>
+            <div class="col-span-1"><label>Teléfono <span class="label-hint">(Opcional)</span></label><input name="telefono" type="tel" maxlength="20" inputmode="tel"></div>
+            <div class="col-span-2"><label>Dirección</label><input name="direccion" maxlength="150"></div>
+            <div class="col-span-2"><label>Ubicación en Maps</label>
+                <input name="ubicacion" type="url" maxlength="300" placeholder="Pega el enlace o usa tu ubicación">
+                <button type="button" class="btn-cancel" onclick="usarMiUbicacion(this)" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación</button></div>
+            <div class="col-span-1"><label>Publicación</label><input name="publicacion" maxlength="100"></div>
+            <div class="col-span-1"><label>Lección actual</label><input name="leccion" maxlength="50"></div>
+            <div class="col-span-1"><label>Día</label><select name="dia"><option value="">--</option><option>LUNES</option><option>MARTES</option><option>MIÉRCOLES</option><option>JUEVES</option><option>VIERNES</option><option>SÁBADO</option><option>DOMINGO</option></select></div>
+            <div class="col-span-1"><label>Hora</label><input type="time" name="hora"></div>
+            <div class="col-span-2"><label>Estado</label><select name="estado"><option value="ACTIVO">Activo</option><option value="SUSPENDIDO">Suspendido</option></select></div>
+            <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.estudios"><i class="fa-solid fa-floppy-disk"></i> Guardar</button></div>
+        </form>
+
+        <form id="formSesion" class="form-layout">
+            <div class="col-span-2 form-section-title"><i class="fa-solid fa-book-open"></i> <span id="sesionNombre"></span></div>
+            <div class="col-span-1"><label>Fecha</label><input type="date" name="fecha" required></div>
+            <div class="col-span-1"><label>Lección en la que quedó</label><input name="leccion" maxlength="50"></div>
+            <div class="col-span-2"><label>Nota</label><textarea name="nota" rows="2" maxlength="500"></textarea></div>
+            <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.estudios"><i class="fa-solid fa-plus"></i> Anotar sesión</button></div>
+            <div class="col-span-2" id="sesionesLista"></div>
+        </form>
+
         <!-- FORMULARIO: NO EN CASA -->
         <form id="formNoCasa" class="form-layout">
-            <input type="hidden" id="noCasaId">
             <div class="col-span-1"><label>Fecha</label><input type="date" name="fecha" required></div>
             <div class="col-span-1"><label>Territorio</label><select name="territorio" id="noCasaFormTerritorio"><option value="">(Sin territorio)</option></select></div>
             <div class="col-span-1"><label>Manzana</label><input name="manzana" maxlength="20"></div>
@@ -1065,7 +1156,7 @@
             <div class="col-span-1"><label>Número de medidor</label><input name="numero_medidor" maxlength="30"></div>
             <div class="col-span-2"><label>Ubicación en Maps</label>
                 <input name="ubicacion" type="url" maxlength="300" placeholder="Pega el enlace o usa tu ubicación">
-                <button type="button" class="btn-cancel" id="btnMiUbicacion" onclick="usarMiUbicacion()" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación</button></div>
+                <button type="button" class="btn-cancel" onclick="usarMiUbicacion(this)" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación</button></div>
             <div class="col-span-2"><label>Descripción</label><textarea name="descripcion" rows="2" maxlength="500"></textarea></div>
             <div class="col-span-1"><label>1ª visita</label><input type="date" name="visita1"></div>
             <div class="col-span-1"><label>2ª visita</label><input type="date" name="visita2"></div>

@@ -34,7 +34,7 @@ app.use(require('./routes/reuniones'));
 app.use(require('./routes/territorios'));    // catálogo, conductores, turnos, bitácora y S-13
 app.use(require('./routes/programas'));      // programa del servicio del campo (uno por tipo)
 app.use(require('./routes/usuarios'));
-app.use(require('./routes/servicio'));       // mi informe y no en casa
+app.use(require('./routes/servicio'));       // mi informe, horas, revisitas, estudios y no en casa
 
 if (require.main === module) {
     app.listen(PORT, () => { console.log(`🚀 Sistema corriendo en http://localhost:${PORT}`); });

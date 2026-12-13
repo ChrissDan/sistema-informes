@@ -104,7 +104,9 @@ router.delete('/api/usuarios/:id', async (req, res) => {
     try {
         if (!await puedeAdministrar(req, res, req.params.id)) return;
         await pool.query('DELETE FROM usuarios WHERE id = ?', [req.params.id]);
-        await pool.query('DELETE FROM no_en_casa WHERE usuario_id = ?', [req.params.id]);
+        for (const tabla of ['no_en_casa', 'horas_servicio', 'revisitas', 'estudios', 'estudio_sesiones']) {
+            await pool.query(`DELETE FROM ${tabla} WHERE usuario_id = ?`, [req.params.id]);
+        }
         invalidarAuth(req.params.id); res.json({ ok: true });
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });

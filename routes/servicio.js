@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../lib/db');
 const { msgErr, MESES_ORDER, ordenMesSQL, PRIV_CON_HORAS, metaHorasPriv } = require('../lib/constantes');
 const { getMesActivo } = require('../lib/mes');
+const { exigir } = require('../lib/auth');
 
 // --- MI SERVICIO ---
 // Todo lo de aquí es de quien ha iniciado sesión: el usuario y su publicador salen del token, nunca del navegador.
@@ -18,6 +19,12 @@ async function mesCerrado(mes, anio) {
     return r.length > 0;
 }
 
+// El año de servicio 2027 va de septiembre 2026 a agosto 2027: devuelve 'AAAA-MM' del calendario
+function mesCalendario(mes, anioServicio) {
+    const i = MESES_ORDER.indexOf(mes);
+    return `${i >= 8 ? Number(anioServicio) - 1 : Number(anioServicio)}-${String(i + 1).padStart(2, '0')}`;
+}
+
 // --- MI INFORME ---
 const CAMPOS_INFORME = 'mes, anio_servicio, predico, horas, cursos, comentarios';
 
@@ -30,7 +37,10 @@ router.get('/api/servicio/informe', async (req, res) => {
         const anio = /^\d{4}$/.test(req.query.anio_servicio) ? req.query.anio_servicio : act.anio_servicio;
         const [historial] = await pool.query(`SELECT ${CAMPOS_INFORME} FROM informes WHERE publicador_id = ? AND anio_servicio = ? ORDER BY ${ordenMesSQL('mes')} DESC`, [pub.id, anio]);
         const privilegio = String(pub.priv3 || '').trim().toUpperCase();
+        const [[h]] = await pool.query("SELECT COALESCE(SUM(minutos), 0) AS minutos FROM horas_servicio WHERE usuario_id = ? AND DATE_FORMAT(fecha, '%Y-%m') = ?", [req.user.id, mesCalendario(act.mes, act.anio_servicio)]);
+        const [[e]] = await pool.query("SELECT COUNT(*) AS n FROM estudios WHERE usuario_id = ? AND estado = 'ACTIVO'", [req.user.id]);
         res.json({
+            sugerido: { minutos: Number(h.minutos), cursos: Number(e.n) },
             ok: true, publicador: { nombre: pub.nombre, grupo: pub.grupo },
             mes: act.mes, anio_servicio: act.anio_servicio, cerrado: await mesCerrado(act.mes, act.anio_servicio),
             conHoras: PRIV_CON_HORAS.includes(privilegio), meta: metaHorasPriv(privilegio), informe: informe || null, historial
@@ -76,8 +86,107 @@ router.post('/api/servicio/informe', async (req, res) => {
     }
 });
 
-// --- NO EN CASA (privado: cada consulta filtra por el usuario de la sesión) ---
-// Solo número y nombre, para elegir el territorio en el formulario
+// --- REGISTROS PRIVADOS (no en casa, horas, revisitas y estudios) ---
+// Todos funcionan igual: cada consulta filtra por el usuario de la sesión.
+const texto = (max) => ({ tipo: 'texto', max });
+const FECHA = { tipo: 'fecha' };
+const FECHA_HORA = { tipo: 'fechaHora' };
+const PERSONA = { nombre: texto(100), direccion: texto(150), ubicacion: texto(300), telefono: texto(20) };
+const DIAS = ['', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
+const fechaValida = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+const TIPOS = {
+    'no-en-casa': {
+        tabla: 'no_en_casa', orden: 'fecha DESC, id DESC',
+        campos: { fecha: FECHA, territorio: texto(20), manzana: texto(20), calle: texto(120), numero_casa: texto(20), numero_medidor: texto(30), ubicacion: texto(300), descripcion: texto(500), visita1: FECHA, visita2: FECHA, visita3: FECHA },
+        revisar: (d) => !d.fecha ? 'La fecha es obligatoria.' : (!d.calle && !d.numero_medidor && !d.ubicacion ? 'Anota la calle, el número de medidor o la ubicación.' : null)
+    },
+    horas: {
+        tabla: 'horas_servicio', orden: 'fecha DESC, id DESC',
+        campos: { fecha: FECHA, minutos: { tipo: 'entero', min: 1, max: 1440 }, nota: texto(300) },
+        revisar: (d) => !d.fecha ? 'La fecha es obligatoria.' : null
+    },
+    revisitas: {
+        tabla: 'revisitas', orden: 'proxima IS NULL, proxima ASC, fecha DESC, id DESC',
+        campos: { ...PERSONA, fecha: FECHA, tema: texto(500), pregunta: texto(300), proxima: FECHA_HORA },
+        revisar: (d) => !d.nombre && !d.direccion ? 'Anota el nombre o la dirección.' : null
+    },
+    estudios: {
+        tabla: 'estudios', orden: 'estado ASC, nombre ASC',
+        campos: { ...PERSONA, publicacion: texto(100), leccion: texto(50), dia: { tipo: 'opcion', opciones: DIAS }, hora: { tipo: 'hora' }, estado: { tipo: 'opcion', opciones: ['ACTIVO', 'SUSPENDIDO'] } },
+        revisar: (d) => !d.nombre ? 'Anota el nombre.' : null
+    }
+};
+
+function validar({ campos, revisar }, body) {
+    const d = {};
+    for (const [campo, regla] of Object.entries(campos)) {
+        const v = String((body && body[campo]) ?? '').trim();
+        const etiqueta = campo.replace('_', ' ');
+        if (regla.tipo === 'texto') { if (v.length > regla.max) return { error: `El campo ${etiqueta} es demasiado largo.` }; d[campo] = v; }
+        else if (regla.tipo === 'fecha') { if (v && !fechaValida(v)) return { error: 'Hay una fecha no válida.' }; d[campo] = v || null; }
+        else if (regla.tipo === 'fechaHora') {
+            if (v && !(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(v) && fechaValida(v.slice(0, 10)))) return { error: 'La fecha de la próxima visita no es válida.' };
+            d[campo] = v ? v.replace('T', ' ') : null;
+        } else if (regla.tipo === 'hora') { if (v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return { error: 'La hora no es válida.' }; d[campo] = v; }
+        else if (regla.tipo === 'opcion') { d[campo] = v || regla.opciones[0]; if (!regla.opciones.includes(d[campo])) return { error: `El valor de ${etiqueta} no es válido.` }; }
+        else { const n = Number(v); if (!Number.isInteger(n) || n < regla.min || n > regla.max) return { error: campo === 'minutos' ? 'Anota el tiempo (hasta 24 horas).' : `El campo ${etiqueta} no es válido.` }; d[campo] = n; }
+    }
+    // Se muestra como enlace: solo se aceptan direcciones web
+    if (d.ubicacion && !/^https:\/\/\S+$/i.test(d.ubicacion)) return { error: 'La ubicación debe ser un enlace de Maps (empieza con https://).' };
+    if (d.telefono && !/^\+?[\d ]{6,20}$/.test(d.telefono)) return { error: 'El teléfono no es válido.' };
+    const error = revisar(d);
+    return error ? { error } : { datos: d };
+}
+
+const columnasDe = (campos) => Object.entries(campos).map(([c, r]) =>
+    r.tipo === 'fecha' ? `DATE_FORMAT(${c}, '%Y-%m-%d') AS ${c}` : (r.tipo === 'fechaHora' ? `DATE_FORMAT(${c}, '%Y-%m-%dT%H:%i') AS ${c}` : c)).join(', ');
+
+async function insertar(db, tabla, usuarioId, datos) {
+    const columnas = Object.keys(datos);
+    const [r] = await db.query(`INSERT INTO ${tabla} (usuario_id, ${columnas.join(', ')}) VALUES (?, ${columnas.map(() => '?').join(', ')})`, [usuarioId, ...Object.values(datos)]);
+    return r.insertId;
+}
+
+const NO_EXISTE = 'El registro no existe.';
+for (const [ruta, tipo] of Object.entries(TIPOS)) {
+    const base = `/api/servicio/${ruta}`, { tabla, campos, orden } = tipo;
+
+    router.get(base, async (req, res) => {
+        try {
+            // Se ordena por las columnas de la tabla (no por el texto ya formateado)
+            const [rows] = await pool.query(`SELECT id, ${columnasDe(campos)} FROM ${tabla} t WHERE usuario_id = ? ORDER BY ${orden.replace(/\b(fecha|proxima|estado|nombre|id)\b/g, 't.$1')}`, [req.user.id]);
+            res.json(rows);
+        } catch (error) { falla(res, error); }
+    });
+
+    router.post(base, async (req, res) => {
+        const v = validar(tipo, req.body); if (v.error) return rechaza(res, v.error);
+        try { await insertar(pool, tabla, req.user.id, v.datos); res.json({ ok: true }); }
+        catch (error) { falla(res, error); }
+    });
+
+    router.put(`${base}/:id`, async (req, res) => {
+        const v = validar(tipo, req.body); if (v.error) return rechaza(res, v.error);
+        try {
+            const [r] = await pool.query(`UPDATE ${tabla} SET ${Object.keys(v.datos).map(c => `${c} = ?`).join(', ')} WHERE id = ? AND usuario_id = ?`,
+                [...Object.values(v.datos), req.params.id, req.user.id]);
+            if (!r.affectedRows) return rechaza(res, NO_EXISTE, 404);
+            res.json({ ok: true });
+        } catch (error) { falla(res, error); }
+    });
+
+    router.delete(`${base}/:id`, async (req, res) => {
+        try {
+            const [r] = await pool.query(`DELETE FROM ${tabla} WHERE id = ? AND usuario_id = ?`, [req.params.id, req.user.id]);
+            if (!r.affectedRows) return rechaza(res, NO_EXISTE, 404);
+            if (tabla === 'estudios') await pool.query('DELETE FROM estudio_sesiones WHERE estudio_id = ? AND usuario_id = ?', [req.params.id, req.user.id]);
+            res.json({ ok: true });
+        } catch (error) { falla(res, error); }
+    });
+}
+
+// Solo número y nombre de los territorios, para elegirlos en "No en casa"
 router.get('/api/servicio/territorios', async (req, res) => {
     try {
         const [rows] = await pool.query('SELECT numero, nombre FROM territorios WHERE activo = 1 ORDER BY CAST(numero AS UNSIGNED) ASC, numero ASC');
@@ -85,62 +194,63 @@ router.get('/api/servicio/territorios', async (req, res) => {
     } catch (error) { falla(res, error); }
 });
 
-const fechaSql = (col) => `DATE_FORMAT(${col}, '%Y-%m-%d') AS ${col}`;
-const FECHAS = ['fecha', 'visita1', 'visita2', 'visita3'];
-const TEXTOS = { territorio: 20, manzana: 20, calle: 120, numero_casa: 20, numero_medidor: 30, ubicacion: 300, descripcion: 500 };
-const COLUMNAS = [...FECHAS, ...Object.keys(TEXTOS)];
-
-function validarNoEnCasa(body) {
-    const d = {};
-    for (const [campo, maximo] of Object.entries(TEXTOS)) {
-        d[campo] = String((body && body[campo]) || '').trim();
-        if (d[campo].length > maximo) return { error: `El campo ${campo.replace('_', ' ')} es demasiado largo.` };
-    }
-    for (const campo of FECHAS) {
-        const valor = String((body && body[campo]) || '');
-        if (valor && !(/^\d{4}-\d{2}-\d{2}$/.test(valor) && !Number.isNaN(Date.parse(valor)))) return { error: 'Hay una fecha no válida.' };
-        d[campo] = valor || null;
-    }
-    if (!d.fecha) return { error: 'La fecha es obligatoria.' };
-    if (!d.calle && !d.numero_medidor && !d.ubicacion) return { error: 'Anota la calle, el número de medidor o la ubicación.' };
-    // Se muestra como enlace: solo se aceptan direcciones web
-    if (d.ubicacion && !/^https:\/\/\S+$/i.test(d.ubicacion)) return { error: 'La ubicación debe ser un enlace de Maps (empieza con https://).' };
-    return { datos: d };
-}
-
-router.get('/api/servicio/no-en-casa', async (req, res) => {
+// Meta mensual que se muestra en Horas (solo orientativa)
+router.get('/api/servicio/meta', async (req, res) => {
     try {
-        const columnas = COLUMNAS.map(c => FECHAS.includes(c) ? fechaSql(c) : c).join(', ');
-        const [rows] = await pool.query(`SELECT id, ${columnas} FROM no_en_casa WHERE usuario_id = ? ORDER BY no_en_casa.fecha DESC, id DESC`, [req.user.id]);
+        const pub = await miPublicador(req.user.id);
+        const privilegio = String((pub && pub.priv3) || '').trim().toUpperCase();
+        res.json({ ok: true, meta: privilegio === 'REG' ? 50 : metaHorasPriv(privilegio) });
+    } catch (error) { falla(res, error); }
+});
+
+// --- SESIONES DE UN ESTUDIO ---
+const miEstudio = async (req) => (await pool.query('SELECT id FROM estudios WHERE id = ? AND usuario_id = ?', [req.params.id, req.user.id]))[0][0];
+
+router.get('/api/servicio/estudios/:id/sesiones', async (req, res) => {
+    try {
+        if (!await miEstudio(req)) return rechaza(res, NO_EXISTE, 404);
+        const [rows] = await pool.query(`SELECT id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, nota FROM estudio_sesiones s WHERE estudio_id = ? AND usuario_id = ? ORDER BY s.fecha DESC, s.id DESC`, [req.params.id, req.user.id]);
         res.json(rows);
     } catch (error) { falla(res, error); }
 });
 
-router.post('/api/servicio/no-en-casa', async (req, res) => {
-    const v = validarNoEnCasa(req.body); if (v.error) return rechaza(res, v.error);
+// Anota una sesión y, si se indica, deja el estudio en la lección nueva
+router.post('/api/servicio/estudios/:id/sesiones', async (req, res) => {
+    const fecha = String(req.body.fecha || ''), nota = String(req.body.nota || '').trim(), leccion = String(req.body.leccion || '').trim();
+    if (!fechaValida(fecha)) return rechaza(res, 'La fecha es obligatoria.');
+    if (nota.length > 500 || leccion.length > 50) return rechaza(res, 'El texto es demasiado largo.');
     try {
-        await pool.query(`INSERT INTO no_en_casa (usuario_id, ${COLUMNAS.join(', ')}) VALUES (?, ${COLUMNAS.map(() => '?').join(', ')})`,
-            [req.user.id, ...COLUMNAS.map(c => v.datos[c])]);
+        if (!await miEstudio(req)) return rechaza(res, NO_EXISTE, 404);
+        await insertar(pool, 'estudio_sesiones', req.user.id, { estudio_id: req.params.id, fecha, nota });
+        if (leccion) await pool.query('UPDATE estudios SET leccion = ? WHERE id = ? AND usuario_id = ?', [leccion, req.params.id, req.user.id]);
         res.json({ ok: true });
     } catch (error) { falla(res, error); }
 });
 
-router.put('/api/servicio/no-en-casa/:id', async (req, res) => {
-    const v = validarNoEnCasa(req.body); if (v.error) return rechaza(res, v.error);
+router.delete('/api/servicio/estudios/:id/sesiones/:sesion', async (req, res) => {
     try {
-        const [r] = await pool.query(`UPDATE no_en_casa SET ${COLUMNAS.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND usuario_id = ?`,
-            [...COLUMNAS.map(c => v.datos[c]), req.params.id, req.user.id]);
-        if (!r.affectedRows) return rechaza(res, 'El registro no existe.', 404);
+        const [r] = await pool.query('DELETE FROM estudio_sesiones WHERE id = ? AND estudio_id = ? AND usuario_id = ?', [req.params.sesion, req.params.id, req.user.id]);
+        if (!r.affectedRows) return rechaza(res, NO_EXISTE, 404);
         res.json({ ok: true });
     } catch (error) { falla(res, error); }
 });
 
-router.delete('/api/servicio/no-en-casa/:id', async (req, res) => {
+// Una revisita pasa a ser estudio: lo conversado queda como su primera sesión
+router.post('/api/servicio/revisitas/:id/estudio', async (req, res) => {
+    if (!exigir(req, res, 'servicio.revisitas')) return;
+    let conn;
     try {
-        const [r] = await pool.query('DELETE FROM no_en_casa WHERE id = ? AND usuario_id = ?', [req.params.id, req.user.id]);
-        if (!r.affectedRows) return rechaza(res, 'El registro no existe.', 404);
+        conn = await pool.getConnection();
+        await conn.beginTransaction();
+        const [[v]] = await conn.query(`SELECT nombre, direccion, ubicacion, telefono, tema, pregunta, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha FROM revisitas WHERE id = ? AND usuario_id = ?`, [req.params.id, req.user.id]);
+        if (!v) { await conn.rollback(); return rechaza(res, NO_EXISTE, 404); }
+        const estudio = await insertar(conn, 'estudios', req.user.id, { nombre: v.nombre || v.direccion, direccion: v.direccion, ubicacion: v.ubicacion, telefono: v.telefono });
+        const nota = [v.tema, v.pregunta && `Pregunta pendiente: ${v.pregunta}`].filter(Boolean).join('\n').slice(0, 500);
+        if (nota) await insertar(conn, 'estudio_sesiones', req.user.id, { estudio_id: estudio, fecha: v.fecha || new Date().toISOString().slice(0, 10), nota });
+        await conn.query('DELETE FROM revisitas WHERE id = ? AND usuario_id = ?', [req.params.id, req.user.id]);
+        await conn.commit();
         res.json({ ok: true });
-    } catch (error) { falla(res, error); }
+    } catch (error) { if (conn) await conn.rollback(); falla(res, error); } finally { if (conn) conn.release(); }
 });
 
 module.exports = router;
