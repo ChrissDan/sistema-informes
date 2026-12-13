@@ -2,7 +2,8 @@ const express = require('express');
 const pool = require('../lib/db');
 const { MSG_TELEFONO, telefonoValido, limpiarTelefono, parseIds, MESES_ORDER, msgErr } = require('../lib/constantes');
 const { getMesActivo, pendienteSQL } = require('../lib/mes');
-const { existeGrupo } = require('../lib/grupos');
+const { existeGrupo, sincronizarGrupoUsuarios } = require('../lib/grupos');
+const { invalidarAuth } = require('../lib/auth');
 
 const router = express.Router();
 
@@ -84,6 +85,7 @@ router.put('/api/publicadores/:id', async (req, res) => {
             'UPDATE publicadores SET nombre=?, priv1=?, priv2=?, priv3=?, comentario=?, grupo=?, fecha_ingreso=?, fecha_nacimiento=?, fecha_bautismo=?, sexo=?, esperanza=?, privilegio_s21=?, telefono=? WHERE id=?',
             [nombre, priv1, priv2, priv3, comentario, grupo, fecha_ingreso, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono), req.params.id]
         );
+        if (await sincronizarGrupoUsuarios(req.params.id)) invalidarAuth();
         await sincronizarConductor(req.params.id, nombre, req.body.es_conductor === undefined ? undefined : esVerdadero(req.body.es_conductor));
         res.json({ ok: true });
     } catch (error) {

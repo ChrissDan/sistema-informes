@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const pool = require('../lib/db');
 const { msgErr, limpiarTelefono, telefonoValido, MSG_TELEFONO } = require('../lib/constantes');
 const { invalidarAuth } = require('../lib/auth');
-const { existeGrupo } = require('../lib/grupos');
+const { existeGrupo, grupoDelPublicador } = require('../lib/grupos');
 const { puedeOtorgar } = require('../lib/permisos');
 
 const router = express.Router();
@@ -12,7 +12,7 @@ const router = express.Router();
 router.get('/api/usuarios', async (req, res) => {
     try {
         // El teléfono sale del publicador vinculado (fuente única); si no hay vínculo, del propio usuario
-        const [rows] = await pool.query(`SELECT u.id, u.nombre, u.grupo, u.correo, u.publicador_id, p.nombre AS publicador_nombre,
+        const [rows] = await pool.query(`SELECT u.id, u.nombre, u.grupo, u.correo, u.publicador_id, p.nombre AS publicador_nombre, p.grupo AS publicador_grupo,
             COALESCE(NULLIF(p.telefono, ''), u.telefono) AS telefono,
             u.perfil_id, f.nombre AS perfil, f.alcance, (u.pin_hash IS NOT NULL) AS tiene_pin
             FROM usuarios u LEFT JOIN publicadores p ON p.id = u.publicador_id LEFT JOIN perfiles f ON f.id = u.perfil_id
@@ -49,9 +49,11 @@ function validarUsuario(b, { passwordObligatoria }) {
 const leerPerfil = async (id) => (await pool.query('SELECT id, nombre, alcance, es_super, permisos FROM perfiles WHERE id = ?', [id]))[0][0];
 
 // usuarios.grupo es el alcance de los datos: un grupo, o bien 0 (super admin) / 9 (todos los grupos)
-async function grupoSegunPerfil(perfil, grupo) {
+async function grupoSegunPerfil(perfil, grupo, publicadorId) {
     if (perfil.es_super) return { grupo: 0 };
     if (perfil.alcance !== 'GRUPO') return { grupo: 9 };
+    const delPublicador = await grupoDelPublicador(publicadorId);
+    if (delPublicador) return { grupo: delPublicador };
     if (!Number.isInteger(grupo) || grupo === 0 || grupo === 9 || !await existeGrupo(grupo)) return { error: 'Elige el grupo de este usuario.' };
     return { grupo };
 }
@@ -86,7 +88,7 @@ router.post('/api/usuarios', async (req, res) => {
     try {
         const perfil = await leerPerfil(v.perfil_id); if (!perfil) return rechaza(res, 'El perfil no existe.');
         if (!puedeOtorgar(req.user, perfil)) return rechaza(res, 'No puedes asignar un perfil con más permisos que el tuyo.', 403);
-        const g = await grupoSegunPerfil(perfil, v.grupo); if (g.error) return rechaza(res, g.error);
+        const g = await grupoSegunPerfil(perfil, v.grupo, v.publicador_id); if (g.error) return rechaza(res, g.error);
         const err = await validarVinculo(v.publicador_id, 0); if (err) return rechaza(res, err);
         await pool.query('INSERT INTO usuarios (nombre, grupo, perfil_id, correo, password, publicador_id, telefono) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [v.nombre, g.grupo, perfil.id, v.correo, await bcrypt.hash(v.password, 10), v.publicador_id, v.publicador_id ? null : (v.telefono ?? null)]);
@@ -111,7 +113,7 @@ router.put('/api/usuarios/:id', async (req, res) => {
         if (req.params.id == req.user.id && v.perfil_id !== req.user.perfilId) return rechaza(res, 'No puedes cambiar tu propio perfil.');
         const perfil = await leerPerfil(v.perfil_id); if (!perfil) return rechaza(res, 'El perfil no existe.');
         if (!puedeOtorgar(req.user, perfil)) return rechaza(res, 'No puedes asignar un perfil con más permisos que el tuyo.', 403);
-        const g = await grupoSegunPerfil(perfil, v.grupo); if (g.error) return rechaza(res, g.error);
+        const g = await grupoSegunPerfil(perfil, v.grupo, v.publicador_id); if (g.error) return rechaza(res, g.error);
         const err = await validarVinculo(v.publicador_id, req.params.id); if (err) return rechaza(res, err);
         const campos = ['nombre=?', 'grupo=?', 'perfil_id=?', 'correo=?', 'publicador_id=?']; const vals = [v.nombre, g.grupo, perfil.id, v.correo, v.publicador_id];
         if (v.password) { campos.push('password=?'); vals.push(await bcrypt.hash(v.password, 10)); }

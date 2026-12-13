@@ -41,6 +41,12 @@ async function revisarPermisos(copia) {
 
 const yo = cargarYo();
 
+// El grupo puede cambiar después de iniciar sesión (sale del publicador vinculado): se actualiza la sesión
+{
+    const sesion = leerSesion();
+    if (sesion && yo.id === sesion.id && sesion.grupo !== yo.grupo) localStorage.setItem('user_session', JSON.stringify({ ...sesion, grupo: yo.grupo }));
+}
+
 const nivel = (clave) => yo.esSuper ? 'D' : ((yo.permisos || {})[clave] || 'O');
 const visible = (clave) => nivel(clave) !== 'O';
 const permitido = (clave) => nivel(clave) === 'D' || nivel(clave) === 'P';

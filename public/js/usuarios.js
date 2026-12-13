@@ -1,7 +1,7 @@
 // Usuarios y borrado genérico
 // (script clásico: comparte el ámbito global con el resto de archivos; el orden de carga está en dashboard.html)
 // --- USUARIOS ---
-async function editarUser(id) { const obj = cacheUsuarios.find(u => u.id == id); if (!obj) return; const f = document.getElementById('formUsuario'); document.getElementById('userId').value = obj.id; f.nombre.value = obj.nombre; f.correo.value = obj.correo; f.password.value = ''; await cargarPerfilesUsuario(); f.perfil_id.value = obj.perfil_id || ''; f.grupo.value = obj.alcance === 'GRUPO' ? obj.grupo : f.grupo.options[0]?.value; alCambiarPerfilUsuario(); f.telefono.value = soloDigitosTel(obj.telefono); document.getElementById('userPubId').value = obj.publicador_id || ''; buscadorUsuarioPub.fijar(obj.publicador_id ? { id: obj.publicador_id, nombre: obj.publicador_nombre || '' } : null); abrirModal('usuario', id); }
+async function editarUser(id) { const obj = cacheUsuarios.find(u => u.id == id); if (!obj) return; const f = document.getElementById('formUsuario'); document.getElementById('userId').value = obj.id; f.nombre.value = obj.nombre; f.correo.value = obj.correo; f.password.value = ''; await cargarPerfilesUsuario(); f.perfil_id.value = obj.perfil_id || ''; f.grupo.value = obj.alcance === 'GRUPO' ? obj.grupo : f.grupo.options[0]?.value; fijarGrupoVinculado(obj.publicador_grupo); f.telefono.value = soloDigitosTel(obj.telefono); document.getElementById('userPubId').value = obj.publicador_id || ''; buscadorUsuarioPub.fijar(obj.publicador_id ? { id: obj.publicador_id, nombre: obj.publicador_nombre || '' } : null); abrirModal('usuario', id); }
 // Perfiles que puedo asignar; el grupo solo se pide a los perfiles que trabajan con un grupo
 let perfilesAsignables = [];
 async function cargarPerfilesUsuario() {
@@ -9,10 +9,18 @@ async function cargarPerfilesUsuario() {
     perfilesAsignables = res.ok ? await res.json() : [];
     document.getElementById('userPerfil').innerHTML = '<option value="">-- Seleccione --</option>' + perfilesAsignables.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
 }
+// Grupo del publicador vinculado: si lo tiene, manda sobre la elección manual
+let grupoVinculado = null;
 function alCambiarPerfilUsuario() {
     const p = perfilesAsignables.find(x => String(x.id) === document.getElementById('userPerfil').value);
     document.getElementById('userGrupoWrap').style.display = p && p.alcance === 'GRUPO' ? '' : 'none';
+    const select = document.getElementById('formUsuario').grupo;
+    const fijo = Number(grupoVinculado) > 0 && Number(grupoVinculado) !== 9;
+    if (fijo) select.value = grupoVinculado;
+    select.disabled = fijo;
+    document.getElementById('userGrupoNota').style.display = fijo ? '' : 'none';
 }
+function fijarGrupoVinculado(grupo) { grupoVinculado = grupo || null; alCambiarPerfilUsuario(); }
 async function restablecerPin(id) {
     const r = await Swal.fire({ title: '¿Borrar el PIN de este usuario?', text: 'La próxima vez que lo necesite, creará uno nuevo.', icon: 'question', showCancelButton: true, confirmButtonText: 'Borrar PIN', cancelButtonText: 'Cancelar' });
     if (!r.isConfirmed) return;
@@ -29,11 +37,12 @@ const buscadorUsuarioPub = crearBuscadorPublicador(document.getElementById('user
         const f = document.getElementById('formUsuario');
         if (!f.nombre.value.trim()) f.nombre.value = p.nombre;
         if (p.telefono) f.telefono.value = soloDigitosTel(p.telefono);
+        fijarGrupoVinculado(p.grupo);
     },
-    onLimpiar: () => { document.getElementById('userPubId').value = ''; },
-    onInvalidar: () => { document.getElementById('userPubId').value = ''; }
+    onLimpiar: () => { document.getElementById('userPubId').value = ''; fijarGrupoVinculado(null); },
+    onInvalidar: () => { document.getElementById('userPubId').value = ''; fijarGrupoVinculado(null); }
 });
-function resetFormUser() { document.getElementById('formUsuario').reset(); document.getElementById('userId').value = ""; document.getElementById('userPubId').value = ""; buscadorUsuarioPub.limpiar(); cargarPerfilesUsuario().then(alCambiarPerfilUsuario); }
+function resetFormUser() { document.getElementById('formUsuario').reset(); document.getElementById('userId').value = ""; document.getElementById('userPubId').value = ""; buscadorUsuarioPub.limpiar(); grupoVinculado = null; cargarPerfilesUsuario().then(alCambiarPerfilUsuario); }
 document.getElementById('formUsuario').addEventListener('submit', async (e) => { e.preventDefault(); const data = Object.fromEntries(new FormData(e.target)); const id = document.getElementById('userId').value; const method = id ? 'PUT' : 'POST'; const url = id ? `/api/usuarios/${id}` : '/api/usuarios'; const res = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); const json = await res.json().catch(() => ({})); if (!res.ok || json.ok === false) { Swal.fire('Error', json.msg || 'No se pudo guardar el usuario', 'error'); return; } Toast.fire({ icon: 'success', title: id ? 'Actualizado' : 'Creado' }); cerrarModal(); resetFormUser(); cargarTablaUsuarios(); });
 async function cargarTablaUsuarios() {
     if (!veModulo('usuarios')) return;
