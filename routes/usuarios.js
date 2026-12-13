@@ -92,7 +92,7 @@ router.post('/api/usuarios', async (req, res) => {
         if (!puedeOtorgar(req.user, perfil)) return rechaza(res, 'No puedes asignar un perfil con más permisos que el tuyo.', 403);
         const g = await grupoSegunPerfil(perfil, v.grupo, v.publicador_id); if (g.error) return rechaza(res, g.error);
         const err = await validarVinculo(v.publicador_id, 0); if (err) return rechaza(res, err);
-        await pool.query('INSERT INTO usuarios (nombre, grupo, perfil_id, correo, password, publicador_id, telefono) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        await pool.query('INSERT INTO usuarios (nombre, grupo, perfil_id, correo, password, publicador_id, telefono, debe_cambiar_clave) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
             [v.nombre, g.grupo, perfil.id, v.correo, await bcrypt.hash(v.password, 10), v.publicador_id, v.publicador_id ? null : (v.telefono ?? null)]);
         if (v.publicador_id && v.telefono !== undefined) await pool.query('UPDATE publicadores SET telefono = ? WHERE id = ?', [v.telefono, v.publicador_id]);
         res.json({ ok: true });
@@ -121,7 +121,10 @@ router.put('/api/usuarios/:id', async (req, res) => {
         const g = await grupoSegunPerfil(perfil, v.grupo, v.publicador_id); if (g.error) return rechaza(res, g.error);
         const err = await validarVinculo(v.publicador_id, req.params.id); if (err) return rechaza(res, err);
         const campos = ['nombre=?', 'grupo=?', 'perfil_id=?', 'correo=?', 'publicador_id=?']; const vals = [v.nombre, g.grupo, perfil.id, v.correo, v.publicador_id];
-        if (v.password) { campos.push('password=?'); vals.push(await bcrypt.hash(v.password, 10)); }
+        if (v.password) {
+            campos.push('password=?'); vals.push(await bcrypt.hash(v.password, 10));
+            if (req.params.id != req.user.id) campos.push('debe_cambiar_clave=1');   // contraseña puesta por otro: se cambia al entrar
+        }
         if (v.telefono !== undefined) { campos.push('telefono=?'); vals.push(v.publicador_id ? null : v.telefono); }
         vals.push(req.params.id);
         await pool.query(`UPDATE usuarios SET ${campos.join(', ')} WHERE id=?`, vals);

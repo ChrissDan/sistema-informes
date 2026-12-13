@@ -98,9 +98,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // En celulares el campo tiene inputmode="none" (index.html): así NO se abre el teclado del sistema,
     // solo este teclado numérico. En computador el teclado físico sigue funcionando.
+    // Quien usa letras puede pasar al teclado del teléfono; se recuerda en este equipo
+    let conLetras = localStorage.getItem('login_letras') === '1';
+    const ponerModo = (letras) => {
+        conLetras = letras;
+        if (letras) { passwordInput.removeAttribute('inputmode'); localStorage.setItem('login_letras', '1'); }
+        else { passwordInput.setAttribute('inputmode', 'none'); localStorage.removeItem('login_letras'); }
+    };
+    if (conLetras) ponerModo(true);
+    document.getElementById('keypad-letras').addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ponerModo(true);
+        keypad.classList.remove('active');
+        passwordInput.blur();   // al volver a tomar el foco, el teléfono abre su teclado
+        passwordInput.focus();
+    });
+
     let abiertoEn = 0;
     const abrirKeypad = () => {
-        if (!keypad) return;
+        if (!keypad || conLetras) return;
         if (!keypad.classList.contains('active')) abiertoEn = Date.now();
         keypad.classList.add('active');
     };
@@ -118,6 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
         toggleKeypad.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (conLetras) ponerModo(false);   // vuelve al teclado numérico
             keypad.classList.toggle('active');
             if (keypad.classList.contains('active')) {
                 abiertoEn = Date.now();

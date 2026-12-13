@@ -8,16 +8,24 @@ const router = express.Router();
 
 const isHash = (v) => typeof v === 'string' && /^\$2[aby]\$/.test(v);
 
-// Limitador simple de intentos de login (por IP, en memoria)
+// Limitador de intentos fallidos (en memoria). El límite estrecho es por cuenta desde una misma IP, para que
+// los errores de una persona no bloqueen a los demás que comparten la conexión (por ejemplo, en el salón).
 const intentos = new Map();
-const MAX_INTENTOS = 25, VENTANA_MS = 5 * 60 * 1000;
-setInterval(() => { const now = Date.now(); for (const [ip, e] of intentos) if (now - e.t > VENTANA_MS) intentos.delete(ip); }, VENTANA_MS).unref();
-function loginLimiter(req, res, next) {
+const MAX_CUENTA = 8, MAX_IP = 100, VENTANA_MS = 5 * 60 * 1000;
+setInterval(() => { const now = Date.now(); for (const [clave, e] of intentos) if (now - e.t > VENTANA_MS) intentos.delete(clave); }, VENTANA_MS).unref();
+
+function contador(clave) {
     const now = Date.now();
-    const e = intentos.get(req.ip) || { n: 0, t: now };
-    if (now - e.t > VENTANA_MS) { e.n = 0; e.t = now; }
-    if (e.n >= MAX_INTENTOS) return res.status(429).json({ ok: false, msg: 'Demasiados intentos. Intenta más tarde.' });
-    req.loginEntry = e; intentos.set(req.ip, e);
+    let e = intentos.get(clave);
+    if (!e || now - e.t > VENTANA_MS) { e = { n: 0, t: now }; intentos.set(clave, e); }
+    return e;
+}
+
+function loginLimiter(req, res, next) {
+    const correo = String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 100);
+    const porCuenta = contador(`${req.ip}|${correo}`), porIp = contador(req.ip);
+    if (porCuenta.n >= MAX_CUENTA || porIp.n >= MAX_IP) return res.status(429).json({ ok: false, msg: 'Demasiados intentos. Espera 5 minutos.' });
+    req.loginIntentos = { porCuenta, porIp };
     next();
 }
 
@@ -39,10 +47,10 @@ router.post('/api/login', loginLimiter, async (req, res) => {
             }
         }
         if (!valido) { 
-            req.loginEntry.n++; 
+            req.loginIntentos.porCuenta.n++; req.loginIntentos.porIp.n++;
             return res.status(401).json({ ok: false, msg: 'Correo o contraseña incorrectos' }); 
         }
-        req.loginEntry.n = 0;
+        req.loginIntentos.porCuenta.n = 0;
         const token = jwt.sign({ id: user.id, grupo: user.grupo }, JWT_SECRET, { expiresIn: '12h' });
         res.json({ ok: true, token, user: { id: user.id, nombre: user.nombre, grupo: user.grupo, correo: user.correo } });
     } catch (error) { 

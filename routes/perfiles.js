@@ -15,7 +15,7 @@ router.get('/api/yo', async (req, res) => {
         const [[u]] = await pool.query('SELECT nombre, correo, pin_hash FROM usuarios WHERE id = ?', [req.user.id]);
         res.json({
             id: req.user.id, nombre: u.nombre, correo: u.correo, grupo: req.user.grupo,
-            perfil: req.user.perfil, propio: req.user.propio, esSuper: req.user.esSuper, global: req.user.global, tienePin: Boolean(u.pin_hash),
+            perfil: req.user.perfil, propio: req.user.propio, debeCambiarClave: req.user.debeCambiarClave, esSuper: req.user.esSuper, global: req.user.global, tienePin: Boolean(u.pin_hash),
             permisos: Object.fromEntries(CLAVES.map(c => [c, nivelDe(req.user, c)]))
         });
     } catch (error) { falla(res, error); }
@@ -59,6 +59,24 @@ router.post('/api/pin/activar', async (req, res) => {
         }
         await pool.query('UPDATE usuarios SET pin_fallos = 0, pin_bloqueado = 0 WHERE id = ?', [req.user.id]);
         res.json({ ok: true, token: firmarPin(req.user.id), minutos: MINUTOS_PIN });
+    } catch (error) { falla(res, error); }
+});
+
+// --- MI CONTRASEÑA ---
+router.post('/api/mi-clave', async (req, res) => {
+    const actual = String(req.body.actual || ''), nueva = String(req.body.nueva || '');
+    if (nueva.length < 6) return rechaza(res, 'La contraseña nueva debe tener al menos 6 caracteres.');
+    if (nueva.trim() === actual.trim()) return rechaza(res, 'La contraseña nueva debe ser distinta de la actual.');
+    try {
+        const [[u]] = await pool.query('SELECT password, pin_fallos, pin_bloqueado FROM usuarios WHERE id = ?', [req.user.id]);
+        if (Number(u.pin_bloqueado) > Date.now()) return rechaza(res, 'Demasiados intentos. Espera unos minutos.');
+        if (!await bcrypt.compare(actual, u.password) && !await bcrypt.compare(actual.trim(), u.password)) {
+            await contarFallo(req.user.id, u.pin_fallos);
+            return rechaza(res, 'La contraseña actual no es correcta.');
+        }
+        await pool.query('UPDATE usuarios SET password = ?, debe_cambiar_clave = 0, pin_fallos = 0, pin_bloqueado = 0 WHERE id = ?', [await bcrypt.hash(nueva, 10), req.user.id]);
+        invalidarAuth(req.user.id);
+        res.json({ ok: true });
     } catch (error) { falla(res, error); }
 });
 

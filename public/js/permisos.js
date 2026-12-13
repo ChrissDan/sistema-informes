@@ -31,7 +31,7 @@ async function revisarPermisos(copia) {
         const res = await nativoFetch('/api/yo', { headers: cabeceraSesion() });
         if (!res.ok) return;
         const nuevo = await res.json();
-        const firma = (y) => JSON.stringify([y.perfil, y.esSuper, y.global, y.grupo, y.permisos]);
+        const firma = (y) => JSON.stringify([y.perfil, y.esSuper, y.global, y.grupo, y.permisos, y.debeCambiarClave]);
         const cambio = firma(nuevo) !== firma(copia);
         Object.assign(copia, nuevo);
         localStorage.setItem('user_perms', JSON.stringify(nuevo));
@@ -53,7 +53,8 @@ const permitido = (clave) => nivel(clave) === 'D' || nivel(clave) === 'P';
 // Las pantallas de "Mi Servicio" no son módulos: cada una depende de una acción de "servicio"
 const VISTAS_SERVICIO = { servicio: 'servicio.ver', miinforme: 'servicio.informe', horas: 'servicio.horas', revisitas: 'servicio.revisitas',
     estudios: 'servicio.estudios', noencasa: 'servicio.no_en_casa' };
-const veModulo = (modulo) => modulo === 'configuracion' ? yo.esSuper : visible(VISTAS_SERVICIO[modulo] || `${modulo}.ver`);
+// Con la contraseña inicial pendiente no se abre ningún módulo
+const veModulo = (modulo) => yo.debeCambiarClave ? false : modulo === 'configuracion' ? yo.esSuper : visible(VISTAS_SERVICIO[modulo] || `${modulo}.ver`);
 
 // Botón generado desde JavaScript: no aparece si está oculto y sale desactivado si es "solo ve"
 function conPermiso(clave, html) {
@@ -85,6 +86,31 @@ function aplicarPermisos() {
     const botonPin = document.getElementById('btnMiPin');
     if (botonPin) botonPin.style.display = Object.values(yo.permisos || {}).includes('P') && !yo.esSuper ? '' : 'none';
 }
+
+// --- CONTRASEÑA ---
+async function cambiarMiClave(obligatorio = false) {
+    const r = await Swal.fire({
+        title: obligatorio ? 'Cambia tu contraseña' : 'Mi contraseña',
+        html: `${obligatorio ? '<p style="font-size:0.88rem">Es la primera vez que entras con esta contraseña. Elige una que solo tú sepas.</p>' : ''}
+            <input id="claveActual" type="password" class="swal2-input" placeholder="Contraseña actual" autocomplete="current-password">
+            <input id="claveNueva" type="password" class="swal2-input" placeholder="Contraseña nueva (mínimo 6)" autocomplete="new-password">
+            <input id="claveRepite" type="password" class="swal2-input" placeholder="Repite la nueva" autocomplete="new-password">`,
+        showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: obligatorio ? 'Cerrar sesión' : 'Cancelar',
+        allowOutsideClick: !obligatorio, allowEscapeKey: !obligatorio,
+        preConfirm: async () => {
+            const actual = document.getElementById('claveActual').value, nueva = document.getElementById('claveNueva').value;
+            if (nueva.length < 6) return Swal.showValidationMessage('La contraseña nueva debe tener al menos 6 caracteres');
+            if (nueva !== document.getElementById('claveRepite').value) return Swal.showValidationMessage('Las contraseñas no coinciden');
+            const json = await enviarPin('/api/mi-clave', { actual, nueva });
+            if (!json.ok) return Swal.showValidationMessage(json.msg);
+            return true;
+        }
+    });
+    if (!r.isConfirmed) { if (obligatorio) logout(); return; }
+    if (obligatorio) { localStorage.removeItem('user_perms'); window.location.reload(); return; }
+    Toast.fire({ icon: 'success', title: 'Contraseña cambiada' });
+}
+if (yo.debeCambiarClave) window.addEventListener('load', () => cambiarMiClave(true));
 
 // --- PIN ---
 const tokenPin = () => sessionStorage.getItem('pin_token');
