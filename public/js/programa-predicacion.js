@@ -82,7 +82,7 @@ async function iniciarVistaPrograma() {
     poblarSelectoresPrograma();
     await cargarProgramasGuardados();
 
-    if (!isAdmin) document.querySelectorAll('#subview-terr-programa .prog-edit-only').forEach(el => { el.style.display = 'none'; });
+    if (!permitido('territorios.editar')) document.querySelectorAll('#subview-terr-programa .prog-edit-only').forEach(el => { el.style.display = 'none'; });
 
     seleccionarTipoPrograma(programaTipo || tipoProgramaPorDefecto());
 }
@@ -153,7 +153,7 @@ async function cargarProgramasGuardados() {
 
 // El programa que antes se guardaba solo en este navegador se pasa a la base de datos (una sola vez)
 async function migrarProgramaLocalAntiguo() {
-    if (!isAdmin || (progGuardadoRemoto.VIE_DOM || progGuardadoRemoto.DOM_JUE || progGuardadoRemoto.LUN_DOM)) return;
+    if (!permitido('territorios.editar') || (progGuardadoRemoto.VIE_DOM || progGuardadoRemoto.DOM_JUE || progGuardadoRemoto.LUN_DOM)) return;
     try {
         const raw = localStorage.getItem('programa_predicacion_state');
         if (!raw) return;
@@ -185,7 +185,7 @@ function estadoProg(clase, texto) {
 }
 
 function programarGuardadoPrograma() {
-    if (!isAdmin || !programaTipo) return;
+    if (!permitido('territorios.editar') || !programaTipo) return;
     estadoProg('', 'Guardando…');
     clearTimeout(progTimerGuardado);
     progTimerGuardado = setTimeout(guardarProgramaRemoto, 700);
@@ -193,7 +193,7 @@ function programarGuardadoPrograma() {
 
 async function guardarProgramaRemoto() {
     progTimerGuardado = null;
-    if (!isAdmin || !programaTipo) return;
+    if (!permitido('territorios.editar') || !programaTipo) return;
     const tipo = programaTipo;
     const payload = construirPayloadPrograma();            // se arma YA, antes de cualquier espera
     if (!progGuardadoRemoto) progGuardadoRemoto = { VIE_DOM: null, DOM_JUE: null, LUN_DOM: null };
@@ -425,7 +425,7 @@ function agregarFilaPrograma() {
 }
 
 function editarFilaPrograma(idx) {
-    if (!isAdmin) return;
+    if (!permitido('territorios.editar')) return;
     const f = programaFilas[idx];
     if (!f) return;
     progEditIdx = idx;
@@ -600,8 +600,8 @@ function renderTablaProgramaPreview() {
         const condTexto = f.conductor
             ? `<div>${esc(f.conductor)}</div>${f.telefono ? `<div>(${esc(f.telefono)})</div>` : ''}`
             : `&nbsp;`;
-        const clases = (isAdmin ? 'prog-fila-click ' : '') + (idx === progEditIdx ? 'prog-fila-editando ' : '') + (idx > 0 && spansDia[idx] > 0 ? 'prog-dia-inicio' : '');
-        const click = isAdmin ? ` onclick="editarFilaPrograma(${idx})" title="Clic para editar esta fila"` : '';
+        const clases = (permitido('territorios.editar') ? 'prog-fila-click ' : '') + (idx === progEditIdx ? 'prog-fila-editando ' : '') + (idx > 0 && spansDia[idx] > 0 ? 'prog-dia-inicio' : '');
+        const click = permitido('territorios.editar') ? ` onclick="editarFilaPrograma(${idx})" title="Clic para editar esta fila"` : '';
 
         rowsHtml += `
             <tr class="${clases}"${click}>
@@ -650,7 +650,7 @@ function renderTablaProgramaPreview() {
         chipsCont.innerHTML = programaFilas.map((f, i) => `
             <span class="prog-row-chip">
                 <strong>#${i + 1} ${esc(f.dia)}</strong> (${esc(f.hora)}) · T:${esc(f.territorios)}
-                ${isAdmin ? `<button type="button" class="chip-edit" title="Editar fila" onclick="editarFilaPrograma(${i})"><i class="fa-solid fa-pen"></i></button>
+                ${permitido('territorios.editar') ? `<button type="button" class="chip-edit" title="Editar fila" onclick="editarFilaPrograma(${i})"><i class="fa-solid fa-pen"></i></button>
                 <button type="button" title="Quitar fila" onclick="eliminarFilaPrograma(${i})"><i class="fa-solid fa-xmark"></i></button>` : ''}
             </span>
         `).join('');

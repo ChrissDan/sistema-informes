@@ -3,6 +3,7 @@ const express = require('express');
 const path = require('path');
 const { autenticar, filtroGrupo } = require('./lib/auth'); // valida JWT_SECRET al cargar
 const { esquemaListo } = require('./lib/esquema');
+const { autorizar } = require('./lib/autorizar');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -17,10 +18,12 @@ app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'allow' }));
 app.use(require('./routes/auth'));
 
 // Todo lo demás de /api exige token válido y fuerza el grupo del encargado
+app.use('/api', esquemaListo);               // crea columnas/tablas nuevas la primera vez (idempotente)
 app.use('/api', autenticar);
 app.use('/api', filtroGrupo);
-app.use('/api', esquemaListo);               // crea columnas/tablas nuevas la primera vez (idempotente)
+app.use('/api', autorizar);                  // permiso que exige cada ruta (lib/autorizar.js)
 
+app.use(require('./routes/perfiles'));       // quién soy, PIN y perfiles
 app.use(require('./routes/grupos'));         // grupos configurables
 app.use(require('./routes/cierres'));        // mes activo y cierres
 app.use(require('./routes/dashboard'));

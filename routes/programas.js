@@ -1,7 +1,6 @@
 const express = require('express');
 const pool = require('../lib/db');
 const { msgErr, limpiarTelefono } = require('../lib/constantes');
-const { soloAdmin, soloGlobal } = require('../lib/auth');
 
 const router = express.Router();
 
@@ -31,7 +30,7 @@ function sanearPrograma(b) {
     return { fechaIni: fechaOVacio(b.fechaIni), fechaFin: fechaOVacio(b.fechaFin), mostrarGrupo: b.mostrarGrupo !== false, filas };
 }
 
-router.get('/api/programas', soloGlobal, async (req, res) => {
+router.get('/api/programas', async (req, res) => {
     try {
         const [rows] = await pool.query('SELECT tipo, datos, actualizado_en FROM programas_predicacion');
         const salida = { VIE_DOM: null, DOM_JUE: null, LUN_DOM: null };
@@ -43,7 +42,7 @@ router.get('/api/programas', soloGlobal, async (req, res) => {
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
 
-router.put('/api/programas/:tipo', soloAdmin, async (req, res) => {
+router.put('/api/programas/:tipo', async (req, res) => {
     const tipo = String(req.params.tipo).toUpperCase();
     if (!TIPOS.includes(tipo)) return res.status(400).json({ ok: false, msg: 'Tipo de programa inválido.' });
     const p = sanearPrograma(req.body); if (p.error) return res.status(400).json({ ok: false, msg: p.error });
@@ -56,7 +55,7 @@ router.put('/api/programas/:tipo', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.delete('/api/programas/:tipo', soloAdmin, async (req, res) => {
+router.delete('/api/programas/:tipo', async (req, res) => {
     const tipo = String(req.params.tipo).toUpperCase();
     if (!TIPOS.includes(tipo)) return res.status(400).json({ ok: false, msg: 'Tipo de programa inválido.' });
     try { await pool.query('DELETE FROM programas_predicacion WHERE tipo = ?', [tipo]); res.json({ ok: true }); }

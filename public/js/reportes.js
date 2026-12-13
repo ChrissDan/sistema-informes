@@ -3,7 +3,7 @@
 // --- REPORTES ---
 let currentReportData = [];   // última búsqueda de Reportes (la usan el PDF y las sumas)
 function limpiarFiltrosReporte() { document.getElementById('formReporte').reset(); buscadorReportes.limpiar(); document.getElementById('reporteResultados').style.display = 'none'; currentReportData = []; }
-function limpiarFiltrosPub() { buscadorPublicadores.limpiar(); document.getElementById('pubFiltroPriv3').value = ''; if (isAdmin) document.getElementById('pubFiltroGrupo').value = ''; cargarTablaPublicadores(); }
+function limpiarFiltrosPub() { buscadorPublicadores.limpiar(); document.getElementById('pubFiltroPriv3').value = ''; if (isGlobal) document.getElementById('pubFiltroGrupo').value = ''; cargarTablaPublicadores(); }
 
 async function generarReporte() {
     const form = document.getElementById('formReporte');

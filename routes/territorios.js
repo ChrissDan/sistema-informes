@@ -1,7 +1,6 @@
 const express = require('express');
 const pool = require('../lib/db');
 const { msgErr, limpiarTelefono, telefonoValido, MSG_TELEFONO } = require('../lib/constantes');
-const { soloAdmin, soloGlobal } = require('../lib/auth');
 const { nombreCorto, resolutorNombreCorto } = require('../lib/nombres');
 
 const router = express.Router();
@@ -102,7 +101,7 @@ async function calcularEstadoManzanasCiclo(db, territorio_id, ciclo, excludeId =
 }
 
 // Catálogo de Territorios + Progreso del ciclo actual
-router.get('/api/territorios', soloGlobal, async (req, res) => {
+router.get('/api/territorios', async (req, res) => {
     try {
         const [territorios] = await pool.query('SELECT * FROM territorios ORDER BY CAST(numero AS UNSIGNED) ASC, numero ASC');
         const [bitacora] = await pool.query('SELECT * FROM bitacora_territorios ORDER BY fecha ASC, id ASC');
@@ -180,7 +179,7 @@ router.get('/api/territorios', soloGlobal, async (req, res) => {
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
 
-router.post('/api/territorios', soloAdmin, async (req, res) => {
+router.post('/api/territorios', async (req, res) => {
     const { numero, nombre, cantidad_manzanas } = req.body;
     const cant = parseInt(cantidad_manzanas, 10) || 1;
     if (!numero || cant < 1) return res.status(400).json({ ok: false, msg: 'Datos de territorio inválidos.' });
@@ -193,7 +192,7 @@ router.post('/api/territorios', soloAdmin, async (req, res) => {
     }
 });
 
-router.put('/api/territorios/:id', soloAdmin, async (req, res) => {
+router.put('/api/territorios/:id', async (req, res) => {
     const { numero, nombre, cantidad_manzanas } = req.body;
     const cant = parseInt(cantidad_manzanas, 10) || 1;
     try {
@@ -202,7 +201,7 @@ router.put('/api/territorios/:id', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.delete('/api/territorios/:id', soloAdmin, async (req, res) => {
+router.delete('/api/territorios/:id', async (req, res) => {
     try {
         await pool.query('DELETE FROM bitacora_territorios WHERE territorio_id = ?', [req.params.id]);
         await pool.query('DELETE FROM territorios WHERE id = ?', [req.params.id]);
@@ -211,7 +210,7 @@ router.delete('/api/territorios/:id', soloAdmin, async (req, res) => {
 });
 
 // Estado de manzanas de un territorio en su vuelta actual (o excluyendo un registro al editar)
-router.get('/api/territorios/:id/manzanas', soloGlobal, async (req, res) => {
+router.get('/api/territorios/:id/manzanas', async (req, res) => {
     try {
         const { exclude_id, ciclo_forzado } = req.query;
         const [terr] = await pool.query('SELECT * FROM territorios WHERE id = ?', [req.params.id]);
@@ -237,7 +236,7 @@ router.get('/api/territorios/:id/manzanas', soloGlobal, async (req, res) => {
 });
 
 // Conductores
-router.get('/api/conductores', soloGlobal, async (req, res) => {
+router.get('/api/conductores', async (req, res) => {
     try {
         // telefono = el del publicador vinculado (fuente única) o, si no hay vínculo, el propio del conductor
         const [rows] = await pool.query(`SELECT c.id, c.publicador_id, c.nombre, c.nombre_corto, c.activo, COALESCE(NULLIF(p.telefono, ''), c.telefono) AS telefono
@@ -264,7 +263,7 @@ async function guardarTelefonoConductor(conductorId, publicadorId, telefono) {
     }
 }
 
-router.post('/api/conductores', soloAdmin, async (req, res) => {
+router.post('/api/conductores', async (req, res) => {
     const { publicador_id, nombre } = req.body;
     if (req.body.telefono !== undefined && !telefonoValido(req.body.telefono)) return res.status(400).json({ ok: false, msg: MSG_TELEFONO });
     if (!nombre || !String(nombre).trim()) return res.status(400).json({ ok: false, msg: 'El nombre del conductor es obligatorio.' });
@@ -276,7 +275,7 @@ router.post('/api/conductores', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.put('/api/conductores/:id', soloAdmin, async (req, res) => {
+router.put('/api/conductores/:id', async (req, res) => {
     const { publicador_id, nombre } = req.body;
     if (req.body.telefono !== undefined && !telefonoValido(req.body.telefono)) return res.status(400).json({ ok: false, msg: MSG_TELEFONO });
     if (!nombre || !String(nombre).trim()) return res.status(400).json({ ok: false, msg: 'El nombre del conductor es obligatorio.' });
@@ -288,7 +287,7 @@ router.put('/api/conductores/:id', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.delete('/api/conductores/:id', soloAdmin, async (req, res) => {
+router.delete('/api/conductores/:id', async (req, res) => {
     try {
         await pool.query('DELETE FROM conductores WHERE id = ?', [req.params.id]);
         res.json({ ok: true });
@@ -296,14 +295,14 @@ router.delete('/api/conductores/:id', soloAdmin, async (req, res) => {
 });
 
 // Turnos de Predicación
-router.get('/api/turnos', soloGlobal, async (req, res) => {
+router.get('/api/turnos', async (req, res) => {
     try {
         const [rows] = await pool.query('SELECT * FROM turnos_predicacion ORDER BY id ASC');
         res.json(rows);
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
 
-router.post('/api/turnos', soloAdmin, async (req, res) => {
+router.post('/api/turnos', async (req, res) => {
     const { nombre, horario } = req.body;
     if (!nombre || !String(nombre).trim()) return res.status(400).json({ ok: false, msg: 'El nombre del turno es obligatorio.' });
     try {
@@ -312,7 +311,7 @@ router.post('/api/turnos', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.put('/api/turnos/:id', soloAdmin, async (req, res) => {
+router.put('/api/turnos/:id', async (req, res) => {
     const { nombre, horario } = req.body;
     if (!nombre || !String(nombre).trim()) return res.status(400).json({ ok: false, msg: 'El nombre del turno es obligatorio.' });
     try {
@@ -321,7 +320,7 @@ router.put('/api/turnos/:id', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.delete('/api/turnos/:id', soloAdmin, async (req, res) => {
+router.delete('/api/turnos/:id', async (req, res) => {
     try {
         await pool.query('DELETE FROM turnos_predicacion WHERE id = ?', [req.params.id]);
         res.json({ ok: true });
@@ -329,7 +328,7 @@ router.delete('/api/turnos/:id', soloAdmin, async (req, res) => {
 });
 
 // Bitácora de Territorios
-router.get('/api/territorios/bitacora', soloGlobal, async (req, res) => {
+router.get('/api/territorios/bitacora', async (req, res) => {
     const { territorio_id } = req.query;
     try {
         let sql = 'SELECT b.*, t.numero as territorio_numero, t.nombre as territorio_nombre, t.cantidad_manzanas FROM bitacora_territorios b JOIN territorios t ON b.territorio_id = t.id WHERE 1=1';
@@ -341,7 +340,7 @@ router.get('/api/territorios/bitacora', soloGlobal, async (req, res) => {
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
 
-router.post('/api/territorios/bitacora', soloAdmin, async (req, res) => {
+router.post('/api/territorios/bitacora', async (req, res) => {
     const { fecha_registro, fecha, fecha_cierre, territorio_id, manzanas, estado_manzanas, manzanas_detalle, turno_id, turno_nombre, conductor_id, conductor_nombre, estado_territorio } = req.body;
     const { listaManz, manzStr, estadoResumen, detalleJson } = normalizarPayloadManzanas(manzanas, estado_manzanas, manzanas_detalle);
     if (!fecha || !territorio_id || listaManz.length === 0) {
@@ -429,7 +428,7 @@ async function aplicarRegistroLote(db, rec) {
     return { ok: true, territorio_id: t.id, manzanas, ignoradas, estado: estadoTerr, ciclo };
 }
 
-router.post('/api/territorios/bitacora/lote', soloAdmin, async (req, res) => {
+router.post('/api/territorios/bitacora/lote', async (req, res) => {
     const lista = Array.isArray(req.body.registros) ? req.body.registros : [];
     const dryRun = Boolean(req.body.dry_run);
     if (lista.length === 0) return res.status(400).json({ ok: false, msg: 'No hay registros para importar.' });
@@ -453,7 +452,7 @@ router.post('/api/territorios/bitacora/lote', soloAdmin, async (req, res) => {
     } finally { if (conn) conn.release(); }
 });
 
-router.put('/api/territorios/bitacora/:id', soloAdmin, async (req, res) => {
+router.put('/api/territorios/bitacora/:id', async (req, res) => {
     const { fecha_registro, fecha, fecha_cierre, territorio_id, manzanas, estado_manzanas, manzanas_detalle, turno_id, turno_nombre, conductor_id, conductor_nombre, estado_territorio } = req.body;
     const { listaManz, manzStr, estadoResumen, detalleJson } = normalizarPayloadManzanas(manzanas, estado_manzanas, manzanas_detalle);
     if (!fecha || !territorio_id || listaManz.length === 0) {
@@ -481,7 +480,7 @@ router.put('/api/territorios/bitacora/:id', soloAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 
-router.delete('/api/territorios/bitacora/:id', soloAdmin, async (req, res) => {
+router.delete('/api/territorios/bitacora/:id', async (req, res) => {
     try {
         await pool.query('DELETE FROM bitacora_territorios WHERE id = ?', [req.params.id]);
         res.json({ ok: true });
@@ -489,7 +488,7 @@ router.delete('/api/territorios/bitacora/:id', soloAdmin, async (req, res) => {
 });
 
 // Resumen de ciclos por territorio para el reporte S-13
-router.get('/api/territorios/s13', soloGlobal, async (req, res) => {
+router.get('/api/territorios/s13', async (req, res) => {
     try {
         const [territorios] = await pool.query('SELECT * FROM territorios ORDER BY CAST(numero AS UNSIGNED) ASC, numero ASC');
         const [bitacora] = await pool.query('SELECT * FROM bitacora_territorios ORDER BY fecha ASC, id ASC');

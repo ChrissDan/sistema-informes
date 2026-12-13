@@ -15,9 +15,9 @@ async function cargarConductoresData() {
         }
         tbody.innerHTML = '';
         cacheConductores.forEach(c => {
-            const acciones = isAdmin
-                ? `<button class="btn-action btn-edit" onclick="editarConductor(${c.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
-                   <button class="btn-action btn-del" onclick="eliminar('conductores', ${c.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`
+            const acciones = veAccionesTerr()
+                ? conPermiso('territorios.editar', `<button class="btn-action btn-edit" onclick="editarConductor(${c.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>`) + ' ' +
+                  conPermiso('territorios.eliminar', `<button class="btn-action btn-del" onclick="eliminar('conductores', ${c.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`)
                 : '-';
             tbody.innerHTML += `
                 <tr>
@@ -25,7 +25,7 @@ async function cargarConductoresData() {
                     <td>${esc(c.nombre_corto || c.nombre_corto_auto || '-')}</td>
                     <td>${esc(c.telefono || '-')}</td>
                     <td>${c.activo === 0 ? '<span class="badge badge-gray">INACTIVO</span>' : '<span class="badge badge-si">ACTIVO</span>'}</td>
-                    <td class="admin-only" style="display:${isAdmin ? 'table-cell' : 'none'}">${acciones}</td>
+                    <td class="col-acc-terr" style="display:${veAccionesTerr() ? 'table-cell' : 'none'}">${acciones}</td>
                 </tr>
             `;
         });
@@ -47,15 +47,15 @@ async function cargarTurnosData() {
         }
         tbody.innerHTML = '';
         cacheTurnos.forEach(t => {
-            const acciones = isAdmin
-                ? `<button class="btn-action btn-edit" onclick="editarTurno(${t.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
-                   <button class="btn-action btn-del" onclick="eliminar('turnos', ${t.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`
+            const acciones = veAccionesTerr()
+                ? conPermiso('territorios.editar', `<button class="btn-action btn-edit" onclick="editarTurno(${t.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>`) + ' ' +
+                  conPermiso('territorios.eliminar', `<button class="btn-action btn-del" onclick="eliminar('turnos', ${t.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`)
                 : '-';
             tbody.innerHTML += `
                 <tr>
                     <td><strong>${esc(t.nombre)}</strong></td>
                     <td>${esc(t.horario || '-')}</td>
-                    <td class="admin-only" style="display:${isAdmin ? 'table-cell' : 'none'}">${acciones}</td>
+                    <td class="col-acc-terr" style="display:${veAccionesTerr() ? 'table-cell' : 'none'}">${acciones}</td>
                 </tr>
             `;
         });
@@ -296,9 +296,9 @@ function renderTablaBitacoraFiltrada() {
             : (b.estado_territorio === 'CIERRE'
                 ? '<span class="badge badge-si">CIERRE</span>'
                 : (b.estado_territorio === 'AVANCE' ? '<span class="badge badge-no">AVANCE</span>' : '<span class="badge badge-grp">INICIO</span>'));
-        const acciones = isAdmin
-            ? `<button class="btn-action btn-edit" onclick="editarBitacora(${b.id})" title="Editar registro"><i class="fa-solid fa-pen-to-square"></i></button>
-               <button class="btn-action btn-del" onclick="eliminar('territorios/bitacora', ${b.id})" title="Eliminar registro"><i class="fa-solid fa-trash-can"></i></button>`
+        const acciones = veAccionesTerr()
+            ? conPermiso('territorios.editar', `<button class="btn-action btn-edit" onclick="editarBitacora(${b.id})" title="Editar registro"><i class="fa-solid fa-pen-to-square"></i></button>`) + ' ' +
+              conPermiso('territorios.eliminar', `<button class="btn-action btn-del" onclick="eliminar('territorios/bitacora', ${b.id})" title="Eliminar registro"><i class="fa-solid fa-trash-can"></i></button>`)
             : '-';
         tbody.innerHTML += `
             <tr>
@@ -312,7 +312,7 @@ function renderTablaBitacoraFiltrada() {
                 <td>${esc(b.turno_nombre)}</td>
                 <td>${esc(b.conductor_nombre)}</td>
                 <td>${badgeTerr}</td>
-                <td class="admin-only" style="display:${isAdmin ? 'table-cell' : 'none'}">${acciones}</td>
+                <td class="col-acc-terr" style="display:${veAccionesTerr() ? 'table-cell' : 'none'}">${acciones}</td>
             </tr>
         `;
     });

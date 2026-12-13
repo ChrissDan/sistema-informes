@@ -25,7 +25,6 @@ function validarReunion(b) {
     return { mes, tipo: b.tipo, modalidad: b.modalidad, sem };
 }
 router.post('/api/reuniones', async (req, res) => {
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'No tienes permiso.' });
     const v = validarReunion(req.body); if (v.error) return res.status(400).json({ ok: false, msg: v.error });
     const anio = parseInt(req.body.anio_servicio); if (!anio) return res.status(400).json({ ok: false, msg: 'Año de servicio inválido.' });
     try {
@@ -36,7 +35,6 @@ router.post('/api/reuniones', async (req, res) => {
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
 router.put('/api/reuniones/:id', async (req, res) => {
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'No tienes permiso.' });
     const v = validarReunion(req.body); if (v.error) return res.status(400).json({ ok: false, msg: v.error });
     try {
         const [orig] = await pool.query('SELECT anio_servicio FROM reuniones WHERE id = ?', [req.params.id]);
@@ -47,6 +45,6 @@ router.put('/api/reuniones/:id', async (req, res) => {
         res.json({ ok: true });
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });
-router.delete('/api/reuniones/:id', async (req, res) => { const requester_group = req.query.requester_group; if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' }); try { await pool.query('DELETE FROM reuniones WHERE id = ?', [req.params.id]); res.json({ ok: true }); } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); } });
+router.delete('/api/reuniones/:id', async (req, res) => { const requester_group = req.query.requester_group; try { await pool.query('DELETE FROM reuniones WHERE id = ?', [req.params.id]); res.json({ ok: true }); } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); } });
 
 module.exports = router;

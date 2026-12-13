@@ -157,11 +157,9 @@ function renderTablaCatalogoTerritorios() {
             : (t.estado_actual === 'CIERRE'
                 ? '<span class="badge badge-si">CIERRE</span>'
                 : (t.estado_actual === 'AVANCE' ? '<span class="badge badge-no">AVANCE</span>' : (t.estado_actual === 'INICIO' ? '<span class="badge badge-grp">INICIO</span>' : '<span class="badge badge-gray">SIN INICIAR</span>')));
-        const acciones = isAdmin
-            ? `<button class="btn-action" onclick="abrirModalBitacoraTerritorio('${t.id}')" title="Ver bitácora y registrar avance"><i class="fa-solid fa-book-open"></i></button>
-               <button class="btn-action btn-edit" onclick="editarTerritorio(${t.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
-               <button class="btn-action btn-del" onclick="eliminar('territorios', ${t.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`
-            : `<button class="btn-action" onclick="abrirModalBitacoraTerritorio('${t.id}')" title="Ver bitácora"><i class="fa-solid fa-book-open"></i></button>`;
+        const acciones = `<button class="btn-action" onclick="abrirModalBitacoraTerritorio('${t.id}')" title="Ver bitácora y registrar avance"><i class="fa-solid fa-book-open"></i></button>` + ' ' +
+            conPermiso('territorios.editar', `<button class="btn-action btn-edit" onclick="editarTerritorio(${t.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>`) + ' ' +
+            conPermiso('territorios.eliminar', `<button class="btn-action btn-del" onclick="eliminar('territorios', ${t.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`);
         tbody.innerHTML += `
             <tr>
                 <td onclick="abrirModalBitacoraTerritorio('${t.id}')" style="cursor:pointer;" title="Clic para ver bitácora y registrar avance">

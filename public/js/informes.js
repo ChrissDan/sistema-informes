@@ -2,7 +2,7 @@
 // (script clásico: comparte el ámbito global con el resto de archivos; el orden de carga está en dashboard.html)
 let cachePublicadores = []; let cacheInformes = []; let cacheUsuarios = []; let cacheReuniones = [];
 // Año de servicio para registrar: los no-admin siempre usan el del mes activo; el admin el del selector global
-function anioFormInforme() { return (!isAdmin && mesActivo) ? mesActivo.anio_servicio : getAnio(); }
+function anioFormInforme() { return (!permitido('informes.meses_pasados') && mesActivo) ? mesActivo.anio_servicio : getAnio(); }
 async function cargarPublicadoresSelect(grupoId, mode = 'pending') { try { let url = `/api/publicadores?grupo=${grupoId}`; if (mode === 'pending') { const NM = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE']; const mesForm = document.getElementById('formMesSelect').value || NM[(new Date().getMonth() + 11) % 12]; url += `&sin_informe_mes=${encodeURIComponent(mesForm)}&anio_servicio=${anioFormInforme()}`; } const res = await fetch(url); cachePublicadores = await res.json(); const sel = document.getElementById('selectPubInfo'); const currentVal = sel.value; sel.innerHTML = mode === 'pending' ? (cachePublicadores.length ? `<option value="">-- Seleccione (${cachePublicadores.length} pendientes) --</option>` : '<option value="">✔ Todos ya informaron este mes</option>') : '<option value="">-- Seleccione --</option>'; cachePublicadores.forEach(p => { sel.innerHTML += `<option value="${p.id}">${esc(p.nombre)}</option>`; }); if (mode === 'all' && currentVal && cachePublicadores.find(p => p.id == currentVal)) sel.value = currentVal; return cachePublicadores; } catch (e) { console.error(e); return []; } }
 function cargarDatosPub() { const id = document.getElementById('selectPubInfo').value; const pub = cachePublicadores.find(p => p.id == id); if (pub) { document.getElementById('readPriv3').value = pub.priv3; actualizarEstadoHoras(pub.priv3); } else { document.getElementById('readPriv3').value = ""; document.getElementById('inputHoras').disabled = true; } }
 function actualizarEstadoHoras(privilegio) { const inputHoras = document.getElementById('inputHoras'); const inputCredito = document.getElementById('inputCredito'); const p = (privilegio || "").trim().toUpperCase(); const reportan = ['ESP', 'REG', 'AUX I', 'AUX M', 'AUX', 'AUX C']; const reportanCredito = ['REG', 'ESP']; if (reportan.includes(p)) { inputHoras.disabled = false; } else { inputHoras.disabled = true; inputHoras.value = ""; } if (reportanCredito.includes(p)) { inputCredito.disabled = false; } else { inputCredito.disabled = true; inputCredito.value = ""; } if (typeof alCambiarPredico === 'function') alCambiarPredico(); }
@@ -42,7 +42,7 @@ function configurarPrivilegioEdicion(obj) {
     // Si un informe antiguo no trae privilegio guardado, se usa el que el publicador tiene ahora en Publicadores
     const priv = (obj.priv3 || document.getElementById('readPriv3').value || '').trim();
     informePrivOriginal = priv.toUpperCase();
-    if (isAdmin) {
+    if (permitido('informes.privilegio')) {
         const sel = document.getElementById('selectPrivInforme');
         if (priv && !Array.from(sel.options).some(o => o.value === priv)) sel.add(new Option(priv, priv));
         sel.value = priv || 'PUB';
@@ -69,9 +69,9 @@ async function cargarTablaInformes() {
         const badge = d.predico === 'SI' ? '<span class="badge badge-si"><i class="fa-solid fa-check"></i> SÍ</span>' : '<span class="badge badge-no"><i class="fa-solid fa-xmark"></i> NO</span>'; const grpCell = isGlobal ? `<td><span class="badge-grp">G${d.grupo}</span></td>` : '';
         let editBtn = ''; let deleteBtn = '';
         if (!mesEstaCerrado) {
-            if (isAdmin) deleteBtn = `<button class="btn-action btn-del" onclick="eliminar('informes', ${d.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`;
-            const esMesActivo = !!mesActivo && mes === mesActivo.mes && String(getAnio()) === String(mesActivo.anio_servicio); // el encargado solo edita el mes activo
-            if (isGlobal || (d.grupo == session.grupo && esMesActivo)) editBtn = `<button class="btn-action btn-edit" onclick="editarInforme(${d.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>`;
+            deleteBtn = conPermiso('informes.eliminar', `<button class="btn-action btn-del" onclick="eliminar('informes', ${d.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`);
+            const esMesActivo = !!mesActivo && mes === mesActivo.mes && String(getAnio()) === String(mesActivo.anio_servicio); // sin permiso de meses pasados solo se edita el mes activo
+            if ((isGlobal || d.grupo == session.grupo) && (esMesActivo || permitido('informes.meses_pasados') || nivel('informes.editar') === 'V')) editBtn = conPermiso('informes.editar', `<button class="btn-action btn-edit" onclick="editarInforme(${d.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>`);
         }
         const credDisplay = d.credito_hrs > 0 ? `<span style="color:#d97706; font-size:0.8em">+${d.credito_hrs}</span>` : '';
         tbody.innerHTML += `<tr>${grpCell}<td>${esc(d.nombre_publicador || d.publicador_nombre)}</td><td><span class="badge badge-gray">${esc(d.priv3)}</span></td><td style="text-align:center"><b>${d.horas}</b> ${credDisplay}</td><td style="text-align:center">${d.cursos}</td><td style="text-align:center">${d.credito_hrs || '-'}</td><td style="text-align:center">${badge}</td><td style="font-size:0.8em; color:#666;">${esc(d.comentarios || '')}</td><td>${editBtn} ${deleteBtn}</td></tr>`;
@@ -82,7 +82,7 @@ async function cargarTablaInformes() {
 function editarInforme(id) { const obj = cacheInformes.find(i => i.id == id); if (!obj) return; const f = document.getElementById('formInforme'); document.getElementById('informeId').value = obj.id; f.mes.value = obj.mes; f.mes.disabled = true; const processEdit = () => { f.publicador_id.value = obj.publicador_id; cargarDatosPub(); configurarPrivilegioEdicion(obj); f.predico.value = obj.predico; f.horas.value = obj.horas; alCambiarPredico(); f.cursos.value = obj.cursos; f.comentarios.value = obj.comentarios; f.credito_hrs.value = obj.credito_hrs; }; const grupoTarget = isGlobal ? obj.grupo : session.grupo; if (isGlobal) document.getElementById('infGrupoSelect').value = grupoTarget; cargarPublicadoresSelect(grupoTarget, 'all').then(processEdit); abrirModal('informe', id); }
 // Mes automático según el servidor (mes calendario anterior, cambia automáticamente al siguiente mes)
 async function cargarMesActivo() { try { const r = await fetch('/api/mes-activo'); mesActivo = await r.json(); } catch (e) { mesActivo = null; } return mesActivo; }
-// Solo superadmin (grupo 0): puede cambiar el mes a cualquier mes abierto; los demás usuarios lo tienen bloqueado
+// Con permiso de "meses pasados" se puede elegir cualquier mes abierto; los demás lo tienen bloqueado
 async function habilitarMesesPasadosAdmin(f) {
     const anio = parseInt(getAnio()); let cerrados = [];
     try { const r = await fetch(`/api/cierres?anio_servicio=${anio}`); cerrados = await r.json(); } catch (e) {}
@@ -100,18 +100,18 @@ async function resetFormInforme(manualClean = false, keepGroup = false) {
     if (f.mes) {
         await cargarMesActivo();
         const mesDefecto = (mesActivo && mesActivo.mes) ? mesActivo.mes : mesAuto;
-        f.mes.value = (keepGroup && isAdmin && mesPrev) ? mesPrev : mesDefecto;
+        f.mes.value = (keepGroup && permitido('informes.meses_pasados') && mesPrev) ? mesPrev : mesDefecto;
         aplicarBloqueoMesForm(f.mes);
     }
     if (manualClean) { 
         document.getElementById('readPriv3').value = ""; 
-        if (isAdmin && f.mes) await habilitarMesesPasadosAdmin(f);
+        if (permitido('informes.meses_pasados') && f.mes) await habilitarMesesPasadosAdmin(f);
         const grpSel = isGlobal ? document.getElementById('infGrupoSelect').value : session.grupo; await cargarPublicadoresSelect(grpSel, 'pending');
     } 
 }
 
 document.getElementById('formMesSelect').addEventListener('change', () => {
-    if (!isAdmin && !document.getElementById('informeId').value) { aplicarBloqueoMesForm(formMesSelect); return; }
+    if (!permitido('informes.meses_pasados') && !document.getElementById('informeId').value) { aplicarBloqueoMesForm(formMesSelect); return; }
     if (!document.getElementById('informeId').value) cargarPublicadoresSelect(isGlobal ? document.getElementById('infGrupoSelect').value : session.grupo, 'pending');
 });
 document.getElementById('formInforme').addEventListener('submit', async (e) => {
@@ -120,7 +120,7 @@ document.getElementById('formInforme').addEventListener('submit', async (e) => {
     if (btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...'; }
 
     const rawData = Object.fromEntries(new FormData(f));
-    if (!isAdmin && !document.getElementById('informeId').value) {
+    if (!permitido('informes.meses_pasados') && !document.getElementById('informeId').value) {
         f.mes.value = (mesActivo && mesActivo.mes) ? mesActivo.mes : getMesAutomatico();
     }
     rawData.mes = f.mes.value || getMesAutomatico(); 
@@ -141,7 +141,7 @@ document.getElementById('formInforme').addEventListener('submit', async (e) => {
 
     let metaMinima = 0; if (esAux30) metaMinima = 30; if (esAux15) metaMinima = 15;
     if (metaMinima > 0 && rawData.predico !== 'NO' && h < metaMinima) {
-        if (!isGlobal) { 
+        if (!permitido('informes.menos_horas')) { 
             Swal.fire({ icon: 'error', title: 'Meta no alcanzada', html: `El publicador es <b>${privilegio}</b> (Meta: ${metaMinima} hrs) pero solo reportó <b>${h} horas</b>.<br><br>No tienes permisos. El Secretario debe evaluarlo.` });
             if(btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = textoOriginal; } return;
         } else { 
@@ -154,7 +154,7 @@ document.getElementById('formInforme').addEventListener('submit', async (e) => {
 
     const id = document.getElementById('informeId').value; const method = id ? 'PUT' : 'POST'; const url = id ? `/api/informes/${id}` : '/api/informes';
     // Solo el Super Admin al editar: se envía el privilegio elegido; debe coincidir con el de Publicadores (el servidor también lo exige)
-    if (id && isAdmin && privInformeVisible()) {
+    if (id && permitido('informes.privilegio') && privInformeVisible()) {
         const enPublicadores = (document.getElementById('readPriv3').value || '').trim().toUpperCase();
         if (privilegio !== informePrivOriginal && privilegio !== enPublicadores) {
             Swal.fire({ icon: 'error', title: 'No coincide con Publicadores', text: `En Publicadores este publicador figura como ${enPublicadores || 'sin privilegio'}. Primero cambia su privilegio en Publicadores y luego cámbialo aquí.` });

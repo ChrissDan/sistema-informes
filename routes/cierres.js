@@ -19,8 +19,6 @@ router.get('/api/cierres', async (req, res) => {
 
 router.post('/api/cerrar-mes', async (req, res) => {
     const { mes, anio_servicio } = req.body;
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
-
     const conn = await pool.getConnection();
     try {
         await conn.beginTransaction();
@@ -44,7 +42,6 @@ router.post('/api/cerrar-mes', async (req, res) => {
 
 router.post('/api/reabrir-mes', async (req, res) => {
     const { mes, anio_servicio } = req.body;
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: "No tienes permiso para reabrir meses." });
     const conn = await pool.getConnection();
     try {
         await conn.beginTransaction();

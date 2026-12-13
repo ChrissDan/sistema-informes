@@ -1,7 +1,6 @@
 const express = require('express');
 const pool = require('../lib/db');
 const { parseIds, ordenMesSQL, msgErr } = require('../lib/constantes');
-const { esGlobal, soloGlobal } = require('../lib/auth');
 
 const router = express.Router();
 
@@ -37,7 +36,7 @@ router.get('/api/reportes/precursores', async (req, res) => {
     try {
         let wherePriv = tipo === 'REG' ? "priv3 IN ('REG', 'ESP', 'MISIONERO')" : "priv3 IN ('AUX', 'AUX I', 'AUX M', 'AUX C')";
         let [pubs] = await pool.query(`SELECT id, nombre, grupo, priv3 FROM publicadores WHERE activo = 1 AND (${wherePriv}) ORDER BY grupo ASC, nombre ASC`);
-        if (!esGlobal(req.user.grupo)) pubs = pubs.filter(p => p.grupo == req.user.grupo);
+        if (!req.user.global) pubs = pubs.filter(p => p.grupo == req.user.grupo);
         if (pubs.length === 0) return res.json([]);
         const [informes] = await pool.query(`SELECT publicador_id, mes, horas, credito_hrs FROM informes WHERE anio_servicio = ? AND publicador_id IN (SELECT id FROM publicadores WHERE activo=1 AND (${wherePriv})) AND (${wherePriv}) ORDER BY FIELD(mes, 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE', 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO')`, [anio_servicio]);
         const data = pubs.map(p => {
@@ -77,7 +76,7 @@ router.post('/api/reportes/advanced', async (req, res) => {
     } catch (error) { res.status(500).json({ error: msgErr(error) }); } 
 });
 
-router.get('/api/reportes/totales-s21', soloGlobal, async (req, res) => {
+router.get('/api/reportes/totales-s21', async (req, res) => {
     const { anio_servicio } = req.query;
     try {
         const sql = `
@@ -103,7 +102,7 @@ router.get('/api/reportes/totales-s21', soloGlobal, async (req, res) => {
 });
 
 // Todas las tarjetas S-21 de un año en una sola consulta (descarga masiva en ZIP)
-router.get('/api/tarjetas', soloGlobal, async (req, res) => {
+router.get('/api/tarjetas', async (req, res) => {
     try {
         const [pubs] = await pool.query('SELECT * FROM publicadores ORDER BY grupo ASC, nombre ASC');
         const [inf] = await pool.query('SELECT publicador_id, mes, horas, credito_hrs, cursos, comentarios, priv3, predico FROM informes WHERE anio_servicio = ?', [req.query.anio_servicio]);
@@ -118,7 +117,7 @@ router.get('/api/publicador/:id/tarjeta', async (req, res) => {
     try {
         const [pub] = await pool.query("SELECT * FROM publicadores WHERE id = ?", [id]);
         if (pub.length === 0) return res.status(404).json({ error: "No encontrado" });
-        if (!esGlobal(req.user.grupo) && pub[0].grupo != req.user.grupo) return res.status(403).json({ error: "Acceso denegado." });
+        if (!req.user.global && pub[0].grupo != req.user.grupo) return res.status(403).json({ error: "Acceso denegado." });
         const [informes] = await pool.query("SELECT mes, horas, credito_hrs, cursos, comentarios, priv3, predico FROM informes WHERE publicador_id = ? AND anio_servicio = ?", [id, anio_servicio]);
         res.json({ publicador: pub[0], informes: informes });
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }

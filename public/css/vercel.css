@@ -1700,3 +1700,13 @@ html[data-theme="dark"] .terr-card-plegable > summary:hover { background: #16161
 .bit-terr-filtros .btn-cancel { height: 28px; padding: 0 10px; font-size: 0.76rem; }
 tr.bit-vuelta-inicio td { border-top: 2px solid #171717 !important; }
 html[data-theme="dark"] tr.bit-vuelta-inicio td { border-top-color: #ededed !important; }
+
+/* Editor de permisos por perfil (Configuración) */
+.perm-ayuda { font-size: 0.82rem; color: var(--text-muted); margin: 12px 0; }
+.perm-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.perm-modulo { border: 1px solid var(--border-color, #e4e4e7); border-radius: 8px; padding: 4px 12px; align-self: start; }
+.perm-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; font-size: 0.85rem; }
+.perm-cabecera { font-weight: 700; }
+.perm-fila select.perm-select { width: 120px; flex: none; margin: 0; padding-top: 4px; padding-bottom: 4px; }
+button[data-solo-ve], button.btn-add-new:disabled, button:disabled[title] { opacity: 0.45; cursor: not-allowed; }
+.switch input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }

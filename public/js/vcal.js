@@ -422,4 +422,4 @@ window.addEventListener('resize', () => {
     }
 });
 
-showView('dashboard');
+if (primeraVista()) showView(primeraVista());

@@ -2,7 +2,8 @@ const express = require('express');
 const pool = require('../lib/db');
 const { parseIds, ordenMesSQL, msgErr, PRIV_CON_HORAS, metaHorasPriv } = require('../lib/constantes');
 const { claveMes, getMesActivo } = require('../lib/mes');
-const { esGlobal } = require('../lib/auth');
+const { exigir } = require('../lib/auth');
+const { nivelDe } = require('../lib/permisos');
 
 const router = express.Router();
 
@@ -39,9 +40,11 @@ router.post('/api/informes', async (req, res) => {
     try {
         const act = await getMesActivo(pool); const kMes = claveMes(mes, anio_servicio);
         if (isNaN(kMes)) return res.status(400).json({ ok: false, msg: 'Mes inválido.' });
-        if (req.user.grupo != 0 && (String(mes).trim().toUpperCase() !== act.mes || String(anio_servicio) !== act.anio_servicio)) {
+        const otroMes = String(mes).trim().toUpperCase() !== act.mes || String(anio_servicio) !== act.anio_servicio;
+        if (otroMes && ['V', 'O'].includes(nivelDe(req.user, 'informes.meses_pasados'))) {
             return res.status(403).json({ ok: false, msg: `El mes está bloqueado. Solo puedes registrar informes del mes actual (${act.mes} ${act.anio_servicio}).` });
         }
+        if (otroMes && !exigir(req, res, 'informes.meses_pasados')) return;
     } catch (e) { return res.status(500).json({ ok: false, msg: msgErr(e) }); }
 
     const conn = await pool.getConnection();
@@ -50,14 +53,15 @@ router.post('/api/informes', async (req, res) => {
         const [pg] = await conn.query("SELECT id, nombre, grupo, priv1, priv2, priv3 FROM publicadores WHERE id = ?", [publicador_id]);
         if (pg.length === 0) return res.status(404).json({ ok: false, msg: 'Publicador no encontrado.' });
         const pub = pg[0];
-        if (!esGlobal(req.user.grupo) && pub.grupo != req.user.grupo) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
+        if (!req.user.global && pub.grupo != req.user.grupo) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
 
         const pUpper = (pub.priv3 || '').trim().toUpperCase();
         if (!noPredico && PRIV_CON_HORAS.includes(pUpper) && h <= 0) return res.status(400).json({ ok: false, msg: `Un ${pUpper} que predicó no puede reportar 0 horas.` });
         // Meta mínima de horas de auxiliares: solo Admin/Supervisor pueden aprobar excepciones
         const meta = metaHorasPriv(pUpper);
-        if (!noPredico && meta > 0 && h < meta && !esGlobal(req.user.grupo)) {
-            return res.status(403).json({ ok: false, msg: `Un ${pUpper} debe reportar al menos ${meta} horas. El Secretario debe evaluarlo.` });
+        if (!noPredico && meta > 0 && h < meta) {
+            if (['V', 'O'].includes(nivelDe(req.user, 'informes.menos_horas'))) return res.status(403).json({ ok: false, msg: `Un ${pUpper} debe reportar al menos ${meta} horas. El Secretario debe evaluarlo.` });
+            if (!exigir(req, res, 'informes.menos_horas')) return;
         }
 
         const [cierre] = await conn.query("SELECT * FROM cierres WHERE mes = ? AND anio_servicio = ?", [mes, anio_servicio]);
@@ -82,13 +86,14 @@ router.put('/api/informes/:id', async (req, res) => {
         if (infOrig.length === 0) return res.status(404).json({ ok: false, msg: "No encontrado." });
         const { mes, anio_servicio } = infOrig[0];
         let { priv1, priv2, priv3 } = infOrig[0];
-        if (!esGlobal(req.user.grupo) && infOrig[0].grupo != req.user.grupo) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
-        // Un encargado solo puede editar informes del mes activo (y siempre que no esté cerrado, ver más abajo)
-        if (!esGlobal(req.user.grupo)) {
-            const act = await getMesActivo(pool);
-            if (String(mes).trim().toUpperCase() !== act.mes || String(anio_servicio) !== act.anio_servicio) {
+        if (!req.user.global && infOrig[0].grupo != req.user.grupo) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
+        // Sin el permiso de meses pasados solo se editan informes del mes activo (y que no esté cerrado, ver más abajo)
+        const act = await getMesActivo(pool);
+        if (String(mes).trim().toUpperCase() !== act.mes || String(anio_servicio) !== act.anio_servicio) {
+            if (['V', 'O'].includes(nivelDe(req.user, 'informes.meses_pasados'))) {
                 return res.status(403).json({ ok: false, msg: `Solo puedes editar informes del mes activo (${act.mes} ${act.anio_servicio}).` });
             }
+            if (!exigir(req, res, 'informes.meses_pasados')) return;
         }
 
         // Cambio de privilegio del informe: SOLO el super administrador, y solo si coincide con el privilegio que el
@@ -96,7 +101,7 @@ router.put('/api/informes/:id', async (req, res) => {
         let cambioPriv = false;
         const pedido = (privSolicitado === undefined || privSolicitado === null) ? null : String(privSolicitado).trim().toUpperCase();
         if (pedido !== null && pedido !== (priv3 || '').trim().toUpperCase()) {
-            if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Solo el super administrador puede cambiar el privilegio de un informe.' });
+            if (!exigir(req, res, 'informes.privilegio')) return;
             const [pg] = await pool.query('SELECT priv1, priv2, priv3 FROM publicadores WHERE id = ?', [infOrig[0].publicador_id]);
             if (pg.length === 0) return res.status(400).json({ ok: false, msg: 'El publicador de este informe ya no existe.' });
             const actual = (pg[0].priv3 || '').trim().toUpperCase();
@@ -111,7 +116,10 @@ router.put('/api/informes/:id', async (req, res) => {
 
         if (!noPredico && PRIV_CON_HORAS.includes(pUpper) && h <= 0) return res.status(400).json({ ok: false, msg: `0 horas no permitido si predicó.` });
         const meta = metaHorasPriv(pUpper);
-        if (!noPredico && meta > 0 && h < meta && !esGlobal(req.user.grupo)) return res.status(403).json({ ok: false, msg: `Un ${pUpper} debe reportar al menos ${meta} horas. El Secretario debe evaluarlo.` });
+        if (!noPredico && meta > 0 && h < meta) {
+            if (['V', 'O'].includes(nivelDe(req.user, 'informes.menos_horas'))) return res.status(403).json({ ok: false, msg: `Un ${pUpper} debe reportar al menos ${meta} horas. El Secretario debe evaluarlo.` });
+            if (!exigir(req, res, 'informes.menos_horas')) return;
+        }
         if (cred > Math.max(55 - h, 0)) return res.status(400).json({ ok: false, msg: 'Límite de crédito excedido.' });
         const [cierre] = await pool.query("SELECT * FROM cierres WHERE mes = ? AND anio_servicio = ?", [mes, anio_servicio]);
         if (cierre.length > 0) return res.status(400).json({ ok: false, msg: `Mes cerrado.` });
@@ -125,10 +133,10 @@ router.put('/api/informes/:id', async (req, res) => {
 
 router.delete('/api/informes/:id', async (req, res) => {
     const { requester_group, mes, anio_servicio } = req.query;
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
     try { 
-        const [informe] = await pool.query("SELECT publicador_id, mes, anio_servicio FROM informes WHERE id = ?", [req.params.id]);
+        const [informe] = await pool.query("SELECT publicador_id, mes, anio_servicio, grupo FROM informes WHERE id = ?", [req.params.id]);
         if (informe.length > 0) {
+            if (!req.user.global && informe[0].grupo != req.user.grupo) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
             // El cierre se valida con los datos reales del informe, no con los que envía el cliente
             const [cierre] = await pool.query("SELECT 1 FROM cierres WHERE mes = ? AND anio_servicio = ?", [informe[0].mes, informe[0].anio_servicio]);
             if (cierre.length > 0) return res.status(400).json({ ok: false, msg: `Mes cerrado.` });

@@ -41,20 +41,20 @@ En Vercel, para que la vista previa de una rama use la copia, define `DB_NAME=pr
 - **Contraseñas cifradas con `bcryptjs`**: nunca se almacenan ni se exponen en texto plano.
 - **Autenticación con JWT (`jsonwebtoken`)**: sesión de 12 horas en el encabezado `Authorization: Bearer <token>`, con limitador de intentos de login por IP (máx. 25 intentos fallidos cada 5 min). `JWT_SECRET` es **obligatorio** (mín. 32 caracteres) y el rol del usuario se revalida contra la base de datos (caché de 30 s), así que eliminar o cambiar a un usuario surte efecto de inmediato.
 - **Variables opcionales:** `TRUST_PROXY=1` si se despliega detrás de un proxy (para que el limitador use la IP real) y `DB_SSL_INSECURE=true` solo para depurar la conexión SSL.
-- **Roles aplicados desde el servidor (`req.user.grupo`)**:
-  - `grupo = 0` (**Superadmin**): acceso total, gestión de usuarios, cierres/reaperturas de mes y registro en meses pasados reabiertos.
-  - `grupo = 9` (**Supervisor**): vista global de auditoría.
-  - `grupo = 1..8` (**Encargados de grupo**): acceso restringido exclusivamente a los publicadores e informes de su propio grupo.
-
-- **Grupos configurables** (*Configuración → Grupos*, solo super administrador): crear, renombrar, desactivar o eliminar. Las listas de todo el sistema salen de ahí (tabla `grupos`, la misma que crea `db_setup.js`). Un grupo con historial no se elimina, se desactiva. Los números 0 y 9 no se usan para grupos porque identifican al super administrador y al supervisor.
+- **Perfiles y permisos** (*Configuración → Perfiles y permisos*, solo Super Admin): cada usuario tiene un perfil, y cada acción de un perfil tiene un nivel: **Directo**, **Con PIN**, **Solo ve** (botón desactivado) u **Oculto**. El servidor comprueba el permiso en cada ruta (`lib/autorizar.js`); lo que no figure ahí queda reservado al Super Admin.
+  - Perfiles de fábrica: Super Admin, Coordinador, Secretario, Superintendente de Servicio, Superintendente de Grupo y Auxiliar de Grupo. Todos se pueden editar menos Super Admin, y se pueden crear otros.
+  - Un perfil alcanza todos los grupos o **solo el grupo del usuario**; en el segundo caso el servidor fuerza ese grupo.
+  - Nadie puede asignar ni modificar un perfil con más permisos que el suyo.
+- **PIN de autorización**: cada usuario crea el suyo (4 a 6 números, confirmando su contraseña). Vale 5 minutos una vez ingresado y se bloquea 5 minutos tras 5 fallos. Quien puede editar usuarios puede borrarlo para que se cree otro. En las descargas, que se generan en el navegador, el PIN se controla en pantalla.
+- **Grupos configurables** (*Configuración → Grupos*, solo super administrador): crear, renombrar, desactivar o eliminar. Las listas de todo el sistema salen de ahí (tabla `grupos`, la misma que crea `db_setup.js`). Un grupo con historial no se elimina, se desactiva. Los números 0 y 9 no se usan para grupos: en `usuarios.grupo` significan Super Admin y "todos los grupos".
 
 ### 2. Año de Servicio, Mes Activo y Cierres
 - **Año de servicio**: comprende de **septiembre a agosto** (ej. Septiembre 2025 – Agosto 2026 corresponde al año de servicio `2026`).
 - **Regla del Mes Activo (`GET /api/mes-activo`)**:
   - El mes activo es automático: siempre el mes calendario inmediatamente anterior (zona horaria UTC-5) y cambia solo al iniciar el siguiente mes.
-  - Los encargados solo pueden registrar informes del mes activo; solo el superadmin puede registrar en otros meses abiertos.
+  - Registrar o editar informes de otros meses abiertos exige el permiso "meses pasados".
   - Un mes cerrado no admite altas, ediciones ni borrados de informes hasta que el superadmin lo reabra (`/api/reabrir-mes`).
-  - El servidor toma grupo, nombre y privilegios del publicador desde la base de datos y valida la meta mínima de horas de los auxiliares (30 h AUX/AUX I/AUX M, 15 h AUX C); solo Admin/Supervisor pueden aprobar excepciones.
+  - El servidor toma grupo, nombre y privilegios del publicador desde la base de datos y valida la meta mínima de horas de los auxiliares (30 h AUX/AUX I/AUX M, 15 h AUX C); aprobar excepciones exige el permiso "menos horas que la meta".
 
 ### 3. Control de Pendientes sin Duplicados
 - **Fuente única de verdad**: quién falta por informar en un mes se calcula directamente sobre la tabla `informes` (publicadores activos cuya `fecha_ingreso` sea anterior o igual al mes consultado y que aún no tengan informe en ese mes y año).
@@ -75,18 +75,21 @@ lib/
   db.js                   Pool de conexiones MySQL / TiDB
   constantes.js           Meses, privilegios, metas de horas, msgErr
   mes.js                  Año de servicio, mes activo y filtro de pendientes
-  auth.js                 JWT, roles (soloAdmin/soloGlobal) y filtro por grupo
-  esquema.js              Columnas/tablas nuevas (teléfono, vínculos, programas); se aplica solo, una vez
+  auth.js                 JWT, perfil del usuario, PIN y filtro por grupo
+  permisos.js             Módulos, niveles y perfiles de fábrica
+  autorizar.js            Permiso que exige cada ruta de /api
+  esquema.js              Columnas/tablas nuevas (teléfono, vínculos, programas, perfiles); se aplica solo, una vez
 routes/                   Un router por área: auth, cierres, dashboard, publicadores,
-                          informes, reportes, reuniones, territorios, programas, usuarios
+                          informes, reportes, reuniones, territorios, programas, usuarios,
+                          grupos, perfiles
 scripts/                  Migraciones puntuales (p. ej. migrar_indice_reuniones.js)
 public/
   index.html, js/login.js Inicio de sesión
   dashboard.html          Panel principal
   js/*.js                 Scripts clásicos del panel (comparten ámbito global);
                           el ORDEN de carga está en dashboard.html:
-                          core, buscador, informes, publicadores, dashboard, reuniones, cierres,
-                          reportes, s21, graficas, usuarios, territorios-*, programa-predicacion, vcal
+                          permisos, core, grupos, buscador, informes, publicadores, dashboard, reuniones, cierres,
+                          reportes, s21, graficas, usuarios, perfiles, territorios-*, programa-predicacion, vcal
 ```
 
 ### Migración de bases de datos existentes
@@ -155,4 +158,4 @@ En *Territorios → Avance y Bitácora* el botón **Importar de WhatsApp** lee e
 
 ### Informes: privilegio y horas
 - Si un precursor marca **NO predicó**, sus horas pasan a 0 automáticamente.
-- El **super administrador** puede cambiar el privilegio de un informe al editarlo (por ejemplo, AUX → PUB). Solo se permite si el publicador **ya tiene ese privilegio en Publicadores**; si no, hay que cambiarlo primero allí. Ningún otro usuario (encargado o supervisor) puede cambiarlo. Al pasar a un privilegio sin horas (PUB/PNB), las horas y el crédito pasan a 0.
+- Quien tiene el permiso "cambiar el privilegio de un informe" (de fábrica, solo Super Admin) puede cambiarlo al editarlo (por ejemplo, AUX → PUB). Solo se permite si el publicador **ya tiene ese privilegio en Publicadores**; si no, hay que cambiarlo primero allí. Sin ese permiso no se puede cambiar. Al pasar a un privilegio sin horas (PUB/PNB), las horas y el crédito pasan a 0.

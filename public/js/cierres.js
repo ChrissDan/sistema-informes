@@ -55,9 +55,9 @@ async function cargarTablaCierres() {
                 <span style="font-weight: bold; color: #334155; font-size: 0.95rem;">${mes}</span>
                 
                 <!-- Le quitamos la clase btn-action y le dimos formato de botón rectangular -->
-                <button type="button" onclick="reabrirMes('${mes}')" style="background:#f59e0b; color:white; padding:8px 16px; border-radius:6px; border:none; cursor:pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.85rem; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.2); transition: all 0.2s ease;" title="Reabrir Mes" onmouseover="this.style.background='#d97706'" onmouseout="this.style.background='#f59e0b'">
+                ${conPermiso('cierres.reabrir', `<button type="button" onclick="reabrirMes('${mes}')" style="background:#f59e0b; color:white; padding:8px 16px; border-radius:6px; border:none; cursor:pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.85rem; box-shadow: 0 2px 4px rgba(245, 158, 11, 0.2); transition: all 0.2s ease;" title="Reabrir Mes" onmouseover="this.style.background='#d97706'" onmouseout="this.style.background='#f59e0b'">
                     <i class="fa-solid fa-unlock-keyhole"></i> Reabrir
-                </button>
+                </button>`)}
             </div>`;
         });
     } catch (error) {

@@ -47,23 +47,23 @@
         <div class="sidebar-header"><i class="fa-solid fa-layer-group"></i> <span id="sidebarTitle">Gestión Cong.</span>
         </div>
         <ul class="nav-links">
-            <li><a onclick="showView('dashboard'); toggleSidebar(false)" class="active" id="nav-dashboard"><i
+            <li data-mod="dashboard"><a onclick="showView('dashboard'); toggleSidebar(false)" class="active" id="nav-dashboard"><i
                         class="fa-solid fa-chart-pie"></i> Dashboard</a></li>
-            <li><a onclick="showView('informes'); toggleSidebar(false)" id="nav-informes"><i
+            <li data-mod="informes"><a onclick="showView('informes'); toggleSidebar(false)" id="nav-informes"><i
                         class="fa-solid fa-file-lines"></i> Informes</a></li>
-            <li class="global-view"><a onclick="showView('reuniones'); toggleSidebar(false)" id="nav-reuniones"><i
+            <li data-mod="reuniones"><a onclick="showView('reuniones'); toggleSidebar(false)" id="nav-reuniones"><i
                         class="fa-solid fa-users-rectangle"></i> Reuniones</a></li>
-            <li><a onclick="showView('publicadores'); toggleSidebar(false)" id="nav-publicadores"><i
+            <li data-mod="publicadores"><a onclick="showView('publicadores'); toggleSidebar(false)" id="nav-publicadores"><i
                         class="fa-solid fa-users"></i> Publicadores</a></li>
-            <li class="global-view"><a onclick="showView('territorios'); toggleSidebar(false)" id="nav-territorios"><i
+            <li data-mod="territorios"><a onclick="showView('territorios'); toggleSidebar(false)" id="nav-territorios"><i
                         class="fa-solid fa-map-location-dot"></i> Territorios</a></li>
-            <li class="global-view"><a onclick="showView('reportes'); toggleSidebar(false)" id="nav-reportes"><i
+            <li data-mod="reportes"><a onclick="showView('reportes'); toggleSidebar(false)" id="nav-reportes"><i
                         class="fa-solid fa-print"></i> Reportes</a></li>
-            <li class="admin-only"><a onclick="showView('usuarios'); toggleSidebar(false)" id="nav-usuarios"><i
+            <li data-mod="usuarios"><a onclick="showView('usuarios'); toggleSidebar(false)" id="nav-usuarios"><i
                         class="fa-solid fa-user-shield"></i> Usuarios</a></li>
-            <li class="admin-only"><a onclick="showView('cierres'); toggleSidebar(false)" id="nav-cierres"><i
+            <li data-mod="cierres"><a onclick="showView('cierres'); toggleSidebar(false)" id="nav-cierres"><i
                         class="fa-solid fa-lock-open"></i> Gestión de Cierres</a></li>
-            <li class="admin-only"><a onclick="showView('configuracion'); toggleSidebar(false)" id="nav-configuracion"><i
+            <li data-mod="configuracion"><a onclick="showView('configuracion'); toggleSidebar(false)" id="nav-configuracion"><i
                         class="fa-solid fa-gear"></i> Configuración</a></li>
         </ul>
         <div class="user-panel">
@@ -76,6 +76,7 @@
                     <div id="userRole" style="font-size:0.75rem; color:#94a3b8;">...</div>
                 </div>
             </div>
+            <a id="btnMiPin" class="btn-logout" style="display:none" onclick="cambiarMiPin()"><i class="fa-solid fa-key"></i> Mi PIN</a>
             <a id="btnLogoutSide" class="btn-logout"><i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión</a>
         </div>
     </nav>
@@ -114,7 +115,7 @@
                         <div style="display:flex; gap:10px; align-items:center;">
                             <select id="dashMesSelect" onchange="cargarDashboard()"
                                 style="padding:8px; font-weight:600; color:var(--primary); border-color:var(--primary); cursor:pointer; background-image:none;"></select>
-                            <button class="btn-close-month admin-only" onclick="cerrarMes()"><i
+                            <button class="btn-close-month" data-perm="cierres.cerrar" data-solo-todos onclick="cerrarMes()"><i
                                     class="fa-solid fa-lock"></i> Cerrar Mes</button>
                         </div>
                     </div>
@@ -185,7 +186,7 @@
             <!-- INFORMES -->
             <div id="view-informes" class="section-view">
                 <div style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
-                    <button class="btn-add-new" onclick="abrirModal('informe')"><i class="fa-solid fa-circle-plus"></i>
+                    <button class="btn-add-new" data-perm="informes.crear" onclick="abrirModal('informe')"><i class="fa-solid fa-circle-plus"></i>
                         Nuevo Informe</button>
                 </div>
 
@@ -266,8 +267,8 @@
 
             <!-- REUNIONES -->
             <div id="view-reuniones" class="section-view">
-                <div class="admin-only" style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
-                    <button class="btn-add-new" onclick="abrirModal('reunion')"><i
+                <div style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
+                    <button class="btn-add-new" data-perm="reuniones.crear" data-solo-todos onclick="abrirModal('reunion')"><i
                             class="fa-solid fa-calendar-plus"></i> Registrar Asistencia</button>
                 </div>
                 <div class="card">
@@ -312,8 +313,8 @@
 
             <!-- PUBLICADORES -->
             <div id="view-publicadores" class="section-view">
-                <div class="admin-only" style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
-                    <button class="btn-add-new" onclick="abrirModal('publicador')"><i class="fa-solid fa-user-plus"></i>
+                <div style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
+                    <button class="btn-add-new" data-perm="publicadores.crear" onclick="abrirModal('publicador')"><i class="fa-solid fa-user-plus"></i>
                         Agregar Publicador</button>
                 </div>
                 <div class="card">
@@ -395,7 +396,7 @@
                                     <th>Info?</th>
                                     <th>Comentario</th>
                                     <th class="global-view">Desde</th>
-                                    <th class="admin-only">Estado</th>
+                                    <th class="col-estado-pub">Estado</th>
                                     <th>Acciones</th>
                                 </tr>
                             </thead>
@@ -445,19 +446,19 @@
                                     class="fa-solid fa-eraser"></i> Limpiar</button>
                             <button type="button" class="btn-primary" onclick="abrirModalPrecursores()"
                                 style="background:#0f766e;"><i class="fa-solid fa-stopwatch"></i> Precursores</button>
-                            <button type="button" onclick="descargarReporteAsistencia()" class="btn-primary" style="background:#2563eb;">
+                            <button type="button" data-perm="reportes.descargar" onclick="descargarReporteAsistencia()" class="btn-primary" style="background:#2563eb;">
                                 <i class="fa-solid fa-users-rectangle"></i> Reporte Asistencia
                             </button>
-                            <button type="button" class="btn-cancel" onclick="descargarPDF()"
+                            <button type="button" class="btn-cancel" data-perm="reportes.descargar" onclick="descargarPDF()"
                                 style="background:#475569; color:white; margin-left:auto;"><i
                                     class="fa-solid fa-file-pdf"></i> PDF</button>
                             <button type="button" class="btn-primary" onclick="abrirModalCursos()"
                                 style="background:#f97316;"><i class="fa-solid fa-book-open-reader"></i> Cursos</button>
-                            <button type="button" onclick="generarTarjetasMasivasZIP()" class="btn-primary"
+                            <button type="button" data-perm="reportes.descargar" data-solo-todos onclick="generarTarjetasMasivasZIP()" class="btn-primary"
                                 style="background: #059669;">
                                 <i class="fa-solid fa-file-zipper"></i> Descargar Tarjetas
                             </button>
-                            <button type="button" onclick="descargarTotalesS21()" class="btn-primary" style="background:#8b5cf6;">
+                            <button type="button" data-perm="reportes.descargar" data-solo-todos onclick="descargarTotalesS21()" class="btn-primary" style="background:#8b5cf6;">
                                 <i class="fa-solid fa-chart-pie"></i> Totales S-21
                             </button>
                         </div>
@@ -509,7 +510,7 @@
             <!-- USUARIOS -->
             <div id="view-usuarios" class="section-view">
                 <div style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
-                    <button class="btn-add-new" onclick="abrirModal('usuario')"><i class="fa-solid fa-user-plus"></i>
+                    <button class="btn-add-new" data-perm="usuarios.crear" onclick="abrirModal('usuario')"><i class="fa-solid fa-user-plus"></i>
                         Crear Usuario</button>
                 </div>
                 <div class="card">
@@ -521,8 +522,9 @@
                                     <th>Nombre</th>
                                     <th>Correo</th>
                                     <th>Teléfono</th>
+                                    <th>Perfil</th>
                                     <th>Grupo</th>
-                                    <th>Clave</th>
+                                    <th>PIN</th>
                                     <th>Acciones</th>
                                 </tr>
                             </thead>
@@ -574,10 +576,10 @@
                         <div class="card-header-flex">
                             <h3><i class="fa-solid fa-list-check"></i> Bitácora de Predicación</h3>
                             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                                <button type="button" class="btn-cancel admin-only" style="padding:5px 10px; font-size:0.78rem;" onclick="abrirImportarWA()">
+                                <button type="button" class="btn-cancel" data-perm="territorios.crear" style="padding:5px 10px; font-size:0.78rem;" onclick="abrirImportarWA()">
                                     <i class="fa-brands fa-whatsapp"></i> Importar de WhatsApp
                                 </button>
-                                <button type="button" class="btn-cancel" id="btnBitacoraExcel" style="padding:5px 10px; font-size:0.78rem;" onclick="descargarBitacoraExcel()">
+                                <button type="button" class="btn-cancel" id="btnBitacoraExcel" style="padding:5px 10px; font-size:0.78rem;" data-perm="territorios.descargar" onclick="descargarBitacoraExcel()">
                                     <i class="fa-solid fa-file-excel"></i> Descargar Excel
                                 </button>
                                 <button type="button" class="btn-cancel" style="padding:5px 10px; font-size:0.78rem;" onclick="limpiarFiltrosBitacora()">
@@ -659,7 +661,7 @@
                                                 <option value="INICIO - CIERRE">INICIO - CIERRE</option>
                                             </select>
                                         </th>
-                                        <th class="admin-only" style="vertical-align:top;">Acción</th>
+                                        <th class="col-acc-terr" style="vertical-align:top;">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tablaBitacoraTerritorios"></tbody>
@@ -674,10 +676,10 @@
                         <div class="card-header-flex">
                             <h3><i class="fa-solid fa-layer-group"></i> Catálogo de Territorios y Cantidad de Manzanas</h3>
                             <div class="terr-catalogo-acciones">
-                                <button type="button" class="btn-primary admin-only" onclick="abrirModal('territorio')">
+                                <button type="button" class="btn-primary" data-perm="territorios.crear" onclick="abrirModal('territorio')">
                                     <i class="fa-solid fa-plus"></i> Nuevo Territorio
                                 </button>
-                                <button type="button" class="btn-cancel" onclick="descargarS13PDF()">
+                                <button type="button" class="btn-cancel" data-perm="territorios.descargar" onclick="descargarS13PDF()">
                                     <i class="fa-solid fa-file-pdf"></i> Formato S-13
                                 </button>
                             </div>
@@ -692,7 +694,7 @@
                                         <th>Vueltas (Comp. / Incomp.)</th>
                                         <th>Avance Actual</th>
                                         <th>Estado</th>
-                                        <th class="admin-only">Acciones</th>
+                                        <th>Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tablaCatalogoTerritorios"></tbody>
@@ -706,7 +708,7 @@
                     <div class="card">
                         <div class="card-header-flex">
                             <h3><i class="fa-solid fa-user-tie"></i> Conductores Autorizados</h3>
-                            <button type="button" class="btn-primary admin-only" onclick="abrirModal('conductor')">
+                            <button type="button" class="btn-primary" data-perm="territorios.crear" onclick="abrirModal('conductor')">
                                 <i class="fa-solid fa-user-plus"></i> Registrar Conductor
                             </button>
                         </div>
@@ -718,7 +720,7 @@
                                         <th>Nombre corto (S-13)</th>
                                         <th>Teléfono</th>
                                         <th>Estado</th>
-                                        <th class="admin-only">Acciones</th>
+                                        <th class="col-acc-terr">Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tablaConductores"></tbody>
@@ -886,19 +888,19 @@
                             </div>
 
                             <div class="col-span-2 form-submit-row" style="display:flex; flex-direction:row; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-                                <button type="button" class="btn-cancel" onclick="copiarTextoProgramaWhatsApp()" style="flex:1; min-width:135px;">
+                                <button type="button" class="btn-cancel" data-perm="territorios.descargar" onclick="copiarTextoProgramaWhatsApp()" style="flex:1; min-width:135px;">
                                     <i class="fa-regular fa-file-lines"></i> Copiar Texto
                                 </button>
-                                <button type="button" class="btn-cancel" onclick="imprimirProgramaA4()" style="flex:1; min-width:165px;">
+                                <button type="button" class="btn-cancel" data-perm="territorios.descargar" onclick="imprimirProgramaA4()" style="flex:1; min-width:165px;">
                                     <i class="fa-solid fa-print"></i> <span>Imprimir A4 (<b class="progNHoja">2</b> en hoja)</span>
                                 </button>
-                                <button type="button" class="btn-cancel" onclick="descargarPDFProgramaA4()" style="flex:1; min-width:170px;">
+                                <button type="button" class="btn-cancel" data-perm="territorios.descargar" onclick="descargarPDFProgramaA4()" style="flex:1; min-width:170px;">
                                     <i class="fa-solid fa-file-pdf" style="color:#dc2626;"></i> <span>PDF A4 (<b class="progNHoja">2</b> en hoja)</span>
                                 </button>
-                                <button type="button" class="btn-primary" onclick="copiarImagenProgramaPortapapeles()" style="flex:1; min-width:165px;">
+                                <button type="button" class="btn-primary" data-perm="territorios.descargar" onclick="copiarImagenProgramaPortapapeles()" style="flex:1; min-width:165px;">
                                     <i class="fa-regular fa-copy"></i> Copiar Tabla (Imagen)
                                 </button>
-                                <button type="button" class="btn-primary" onclick="compartirProgramaWhatsApp()" style="flex:1; min-width:185px; background:#16a34a; border-color:#16a34a; color:#fff;">
+                                <button type="button" class="btn-primary" data-perm="territorios.descargar" onclick="compartirProgramaWhatsApp()" style="flex:1; min-width:185px; background:#16a34a; border-color:#16a34a; color:#fff;">
                                     <i class="fa-brands fa-whatsapp" style="font-size:1rem;"></i> Compartir por WhatsApp
                                 </button>
                             </div>
@@ -911,7 +913,7 @@
                     <div class="card">
                         <div class="card-header-flex">
                             <h3><i class="fa-solid fa-clock"></i> Turnos de Predicación</h3>
-                            <button type="button" class="btn-primary admin-only" onclick="abrirModal('turno')">
+                            <button type="button" class="btn-primary" data-perm="territorios.crear" onclick="abrirModal('turno')">
                                 <i class="fa-solid fa-plus"></i> Crear Turno
                             </button>
                         </div>
@@ -921,7 +923,7 @@
                                     <tr>
                                         <th>Nombre del Turno</th>
                                         <th>Horario / Referencia</th>
-                                        <th class="admin-only">Acciones</th>
+                                        <th class="col-acc-terr">Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tablaTurnos"></tbody>
@@ -956,6 +958,30 @@
                         </table>
                     </div>
                 </div>
+
+                <div class="card">
+                    <div class="card-header-flex">
+                        <h3><i class="fa-solid fa-id-badge"></i> Perfiles y permisos</h3>
+                        <button type="button" class="btn-primary" onclick="editarPerfil()">
+                            <i class="fa-solid fa-plus"></i> Nuevo perfil
+                        </button>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Perfil</th>
+                                    <th>Datos que alcanza</th>
+                                    <th>Usuarios</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaPerfiles"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card" id="editorPerfil" style="display:none;"></div>
             </div>
 
             <!-- CIERRES -->
@@ -1240,11 +1266,15 @@
                 <input name="correo" type="email" required placeholder="usuario@congregacion.org">
             </div>
             <div class="col-span-1">
-                <label>PIN / Contraseña</label>
+                <label>Contraseña</label>
                 <input name="password" type="password" autocomplete="new-password" placeholder="Vacío = no cambiar (mín. 6)">
             </div>
-            <div class="col-span-2">
-                <label>Grupo / Nivel de Acceso</label>
+            <div class="col-span-1">
+                <label>Perfil</label>
+                <select name="perfil_id" id="userPerfil" required onchange="alCambiarPerfilUsuario()"></select>
+            </div>
+            <div class="col-span-1" id="userGrupoWrap">
+                <label>Grupo</label>
                 <select name="grupo">
                     <option value="1">Grupo 1</option>
                     <option value="2">Grupo 2</option>
@@ -1254,8 +1284,6 @@
                     <option value="6">Grupo 6</option>
                     <option value="7">Grupo 7</option>
                     <option value="8">Grupo 8</option>
-                    <option value="0">0 — Super Administrador</option>
-                    <option value="9">9 — Supervisor (Solo lectura global)</option>
                 </select>
             </div>
             <div class="col-span-2 form-submit-row">
@@ -1454,6 +1482,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <!-- Scripts del panel: el ORDEN importa (comparten ámbito global) -->
+    <script src="js/permisos.js" defer></script>
     <script src="js/core.js" defer></script>
     <script src="js/grupos.js" defer></script>
     <script src="js/buscador.js" defer></script>
@@ -1466,6 +1495,7 @@
     <script src="js/s21.js" defer></script>
     <script src="js/graficas.js" defer></script>
     <script src="js/usuarios.js" defer></script>
+    <script src="js/perfiles.js" defer></script>
     <script src="js/territorios-catalogo.js" defer></script>
     <script src="js/territorios-detalle.js" defer></script>
     <script src="js/programa-predicacion.js" defer></script>

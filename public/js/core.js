@@ -127,31 +127,14 @@ function cambiarAnioGlobal() {
 
 function toggleSidebar(force) { const sb = document.getElementById('sidebar'); const ov = document.getElementById('sidebarOverlay'); if (force === false) { sb.classList.remove('active'); ov.classList.remove('active'); } else { sb.classList.toggle('active'); ov.classList.toggle('active'); } }
 const session = JSON.parse(localStorage.getItem('user_session')); if (!session) window.location.href = '/index.html';
-function logout() { localStorage.removeItem('user_session'); localStorage.removeItem('auth_token'); window.location.href = '/index.html'; } document.getElementById('btnLogoutSide').addEventListener('click', logout);
-const isAdmin = session.grupo == 0; const isSupervisor = session.grupo == 9; const isGlobal = (isAdmin || isSupervisor);
-const sidebarTitle = document.getElementById('sidebarTitle'); if (isAdmin) { sidebarTitle.textContent = "ADMINISTRADOR"; document.getElementById('userRole').textContent = "Acceso Total"; } else if (isSupervisor) { sidebarTitle.textContent = "SUPERVISOR"; document.getElementById('userRole').textContent = "Auditoría"; } else { sidebarTitle.textContent = "GRUPO " + session.grupo; document.getElementById('userRole').textContent = "Encargado"; }
+function logout() { localStorage.removeItem('user_session'); localStorage.removeItem('auth_token'); localStorage.removeItem('user_perms'); sessionStorage.removeItem('pin_token'); window.location.href = '/index.html'; } document.getElementById('btnLogoutSide').addEventListener('click', logout);
+const isAdmin = yo.esSuper; const isGlobal = yo.global;   // Super Admin · trabaja con todos los grupos
+const sidebarTitle = document.getElementById('sidebarTitle');
+sidebarTitle.textContent = isAdmin ? 'ADMINISTRADOR' : (isGlobal ? yo.perfil.toUpperCase() : 'GRUPO ' + session.grupo);
+document.getElementById('userRole').textContent = isAdmin ? 'Acceso Total' : yo.perfil;
 document.getElementById('userName').textContent = session.nombre; document.getElementById('userAvatar').textContent = session.nombre.charAt(0).toUpperCase();
 
-if (isAdmin) {
-    document.querySelectorAll('.admin-only').forEach(el => el.style.display = el.tagName === 'BUTTON' ? 'inline-flex' : 'block');
-    document.querySelectorAll('.global-view').forEach(el => el.style.display = el.tagName === 'BUTTON' ? 'inline-flex' : 'block');
-    document.querySelectorAll('th.admin-only, td.admin-only').forEach(el => el.style.display = 'table-cell');
-    document.querySelectorAll('th.global-view, td.global-view').forEach(el => el.style.display = 'table-cell');
-}
-else if (isSupervisor) {
-    document.querySelectorAll('#sidebar .global-view').forEach(el => el.style.display = 'block');
-    document.querySelectorAll('.global-view').forEach(el => el.style.display = 'block');
-    document.querySelectorAll('th.global-view, td.global-view').forEach(el => el.style.display = 'table-cell');
-    document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
-}
-else {
-    document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.global-view').forEach(el => el.style.display = 'none');
-    document.getElementById('nav-usuarios').parentElement.style.display = 'none';
-    document.getElementById('nav-reportes').parentElement.style.display = 'none';
-    document.getElementById('nav-reuniones').parentElement.style.display = 'none';
-    document.getElementById('nav-territorios').parentElement.style.display = 'none';
-}
+aplicarPermisos();
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true });
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
@@ -192,7 +175,7 @@ let mesActivo = null;
 function getMesAutomatico() { const m = new Date().getMonth(); return MESES[(m === 0) ? 11 : m - 1]; }
 function aplicarBloqueoMesForm(el) {
     if (!el) return;
-    if (!isAdmin) {
+    if (!permitido('informes.meses_pasados')) {
         el.value = (mesActivo && mesActivo.mes) ? mesActivo.mes : getMesAutomatico();
         el.disabled = true;
         el.style.backgroundColor = 'var(--bg-subtle, #f1f5f9)';
@@ -211,14 +194,13 @@ dashMesSelect.value = MESES[mesIndexActual];
 formMesSelect.value = getMesAutomatico();
 aplicarBloqueoMesForm(formMesSelect);
 
-window.onload = function () { verificarInactivos(); };
+window.onload = function () { if (veModulo('publicadores')) verificarInactivos(); };
 function cambiarMesInformes(direccion) { mesIndexInformes += direccion; if (mesIndexInformes > 11) mesIndexInformes = 0; if (mesIndexInformes < 0) mesIndexInformes = 11; document.getElementById('infMesLabel').textContent = MESES[mesIndexInformes]; cargarTablaInformes(); }
 
 async function verificarInactivos() { try { const grp = isGlobal ? 0 : session.grupo; const res = await fetch(`/api/check-inactivos?grupo=${grp}`); const data = await res.json(); if (data.candidatos && data.candidatos.length > 0) { let listaHtml = `<ul style="text-align:left; font-size:0.9rem; max-height:200px; overflow-y:auto;">`; data.candidatos.forEach(c => { listaHtml += `<li><b>G${c.grupo}</b> - ${esc(c.nombre)} <span style="color:#ef4444; font-weight:bold;">(Hace ${c.meses_sin_informar} meses)</span></li>`; }); listaHtml += `</ul>`; Swal.fire({ title: '⚠️ Irregulares Detectados', html: `Los siguientes publicadores llevan varios <b>meses cerrados</b> sin informar:<br><br>${listaHtml}`, icon: 'warning', confirmButtonText: 'Entendido' }); } } catch (e) { console.error(e); } }
 
 function showView(viewName) {
-    if (!isGlobal && ['territorios', 'reuniones', 'reportes', 'usuarios', 'cierres'].includes(viewName)) return;
-    if (!isAdmin && ['usuarios', 'cierres'].includes(viewName)) return;
+    if (!veModulo(viewName)) return;
     document.querySelectorAll('.section-view').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-links a').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewName}`).classList.add('active');
@@ -233,13 +215,14 @@ function showView(viewName) {
     if (viewName === 'dashboard') cargarDashboard();
     if (viewName === 'reuniones') cargarTablaReuniones();
     if (viewName === 'cierres') cargarTablaCierres();
-    if (viewName === 'configuracion') cargarGrupos();
+    if (viewName === 'configuracion') { cargarGrupos(); cargarPerfiles(); }
     if (viewName === 'territorios') cargarVistaTerritorios();
 }
 
 function abrirModal(tipo, id = null) {
     document.getElementById('mainModal')?.querySelector('.modal-box')?.classList.remove('modal-xl');
-    if (!isAdmin && ['territorio', 'conductor', 'turno', 'bitacora', 'publicador', 'reunion', 'usuario', 'importarWA'].includes(tipo)) return;
+    const modulo = { informe: 'informes', publicador: 'publicadores', reunion: 'reuniones', usuario: 'usuarios', territorio: 'territorios', conductor: 'territorios', turno: 'territorios', bitacora: 'territorios', importarWA: 'territorios' }[tipo];
+    if (modulo && !permitido(`${modulo}.${id ? 'editar' : 'crear'}`)) return;
     const modalWrapper = document.getElementById('mainModal'); const modalBody = document.getElementById('modalBody'); const modalTitle = document.getElementById('modalTitle'); modalBody.innerHTML = ''; let formId = '';
     if (tipo === 'informe') { formId = 'formInforme'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Informe' : '<i class="fa-solid fa-circle-plus"></i> Nuevo Informe'; if (!id) resetFormInforme(true); } else if (tipo === 'publicador') { formId = 'formPublicador'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Publicador' : '<i class="fa-solid fa-user-plus"></i> Nuevo Publicador'; if (!id) resetFormPub(); } else if (tipo === 'reunion') { formId = 'formReunion'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Asistencia' : '<i class="fa-solid fa-calendar-plus"></i> Registrar Asistencia'; if (!id) resetFormReu(); } else if (tipo === 'usuario') { formId = 'formUsuario'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Usuario' : '<i class="fa-solid fa-user-shield"></i> Crear Usuario'; if (!id) resetFormUser(); } else if (tipo === 'territorio') { formId = 'formTerritorio'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Territorio' : '<i class="fa-solid fa-map"></i> Nuevo Territorio'; if (!id) resetFormTerritorio(); } else if (tipo === 'conductor') { formId = 'formConductor'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Conductor' : '<i class="fa-solid fa-user-tie"></i> Registrar Conductor'; if (!id) resetFormConductor(); } else if (tipo === 'turno') { formId = 'formTurno'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Turno' : '<i class="fa-solid fa-clock"></i> Crear Turno de Predicación'; if (!id) resetFormTurno(); } else if (tipo === 'bitacora') { formId = 'formBitacora'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Registro de Bitácora' : '<i class="fa-solid fa-pen-to-square"></i> Registrar Avance en Bitácora'; if (!id) resetFormBitacora(); } else if (tipo === 'importarWA') { formId = 'formImportarWA'; modalTitle.innerHTML = '<i class="fa-brands fa-whatsapp"></i> Importar avances de WhatsApp'; }
     const form = document.getElementById(formId); if (form) { form.style.display = 'grid'; modalBody.appendChild(form); } modalWrapper.classList.add('active');

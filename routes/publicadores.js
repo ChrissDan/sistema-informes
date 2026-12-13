@@ -32,6 +32,15 @@ router.get('/api/publicadores', async (req, res) => {
 });
 
 const esVerdadero = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
+// Un perfil de un solo grupo no puede tocar publicadores de otro ni moverlos fuera
+async function fueraDeSuGrupo(req, id, grupoNuevo) {
+    if (req.user.global) return false;
+    if (grupoNuevo !== undefined && String(grupoNuevo) !== String(req.user.grupo)) return true;
+    const [[pub]] = await pool.query('SELECT grupo FROM publicadores WHERE id = ?', [id]);
+    return !pub || pub.grupo != req.user.grupo;
+}
+const DE_OTRO_GRUPO = { ok: false, msg: 'Solo puedes modificar publicadores de tu grupo.' };
+
 // "Puede ser conductor": crea/activa o desactiva el conductor vinculado a este publicador (undefined = no tocar)
 async function sincronizarConductor(pubId, nombre, esConductor) {
     if (esConductor === undefined) return;
@@ -46,7 +55,6 @@ async function sincronizarConductor(pubId, nombre, esConductor) {
 
 router.post('/api/publicadores', async (req, res) => {
     const { grupo, nombre, priv1, priv2, priv3, comentario, fecha_ingreso, fecha_nacimiento, fecha_bautismo, sexo, esperanza, privilegio_s21 } = req.body;
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Solo Admin puede crear.' });
     if (!telefonoValido(req.body.telefono)) return res.status(400).json({ ok: false, msg: MSG_TELEFONO });
     try {
         if (!await existeGrupo(grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
@@ -66,9 +74,9 @@ router.post('/api/publicadores', async (req, res) => {
 
 router.put('/api/publicadores/:id', async (req, res) => {
     const { nombre, priv1, priv2, priv3, comentario, grupo, fecha_ingreso, fecha_nacimiento, fecha_bautismo, sexo, esperanza, privilegio_s21 } = req.body;
-    if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
     if (!telefonoValido(req.body.telefono)) return res.status(400).json({ ok: false, msg: MSG_TELEFONO });
     try {
+        if (await fueraDeSuGrupo(req, req.params.id, grupo)) return res.status(403).json(DE_OTRO_GRUPO);
         if (!await existeGrupo(grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
@@ -83,8 +91,8 @@ router.put('/api/publicadores/:id', async (req, res) => {
     }
 });
 
-router.patch('/api/publicadores/:id/estado', async (req, res) => { /* Igual */ const { activo, requester_group } = req.body; if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Solo Admin puede cambiar estado.' }); try { await pool.query('UPDATE publicadores SET activo = ? WHERE id = ?', [activo ? 1 : 0, req.params.id]); res.json({ ok: true }); } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }});
-router.delete('/api/publicadores/:id', async (req, res) => { /* Igual */ const requester_group = req.query.requester_group; if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' }); try { const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM informes WHERE publicador_id = ?', [req.params.id]); if (n > 0) return res.status(400).json({ ok: false, msg: `Tiene ${n} informe(s) registrado(s). Para conservar el historial, desactívalo en lugar de eliminarlo (o borra sus informes primero).` }); await pool.query('UPDATE usuarios SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('UPDATE conductores SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('DELETE FROM publicadores WHERE id = ?', [req.params.id]); res.json({ ok: true }); } catch (error) { if(error.code === 'ER_ROW_IS_REFERENCED_2') res.status(400).json({ ok: false, msg: 'Borra sus informes primero.' }); else res.status(500).json({ ok: false, msg: msgErr(error) }); }});
+router.patch('/api/publicadores/:id/estado', async (req, res) => { /* Igual */ const { activo, requester_group } = req.body; try { if (await fueraDeSuGrupo(req, req.params.id)) return res.status(403).json(DE_OTRO_GRUPO); await pool.query('UPDATE publicadores SET activo = ? WHERE id = ?', [activo ? 1 : 0, req.params.id]); res.json({ ok: true }); } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }});
+router.delete('/api/publicadores/:id', async (req, res) => { /* Igual */ const requester_group = req.query.requester_group; try { if (await fueraDeSuGrupo(req, req.params.id)) return res.status(403).json(DE_OTRO_GRUPO); const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM informes WHERE publicador_id = ?', [req.params.id]); if (n > 0) return res.status(400).json({ ok: false, msg: `Tiene ${n} informe(s) registrado(s). Para conservar el historial, desactívalo en lugar de eliminarlo (o borra sus informes primero).` }); await pool.query('UPDATE usuarios SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('UPDATE conductores SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('DELETE FROM publicadores WHERE id = ?', [req.params.id]); res.json({ ok: true }); } catch (error) { if(error.code === 'ER_ROW_IS_REFERENCED_2') res.status(400).json({ ok: false, msg: 'Borra sus informes primero.' }); else res.status(500).json({ ok: false, msg: msgErr(error) }); }});
 
 router.get('/api/check-inactivos', async (req, res) => {
     // Check inactivos busca en todo el historial, lo dejamos global por ahora para alertas generales.

@@ -220,6 +220,7 @@ async function descargarReporteAsistencia() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    if (!veModulo('dashboard')) return;
     cargarGraficaCursos();
     cargarGraficaComparativa();
     cargarGraficaAsistencia();

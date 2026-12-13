@@ -123,7 +123,7 @@ async function abrirModalBitacoraTerritorio(terrId) {
                     Historial de Bitácora del Territorio ${esc(t.numero)}
                     <span class="badge badge-gray" id="bitTerrConteo"></span>
                 </div>
-                ${isAdmin ? `
+                ${permitido('territorios.crear') ? `
                     <button type="button" class="btn-primary" onclick="abrirFormularioRegistroAvanceTerritorio('${t.id}')" style="font-weight:600; padding:8px 16px; display:inline-flex; align-items:center; gap:8px;">
                         <i class="fa-solid fa-pen-to-square"></i> Registrar Avance en Territorio ${esc(t.numero)}
                     </button>
@@ -146,7 +146,7 @@ async function abrirModalBitacoraTerritorio(terrId) {
                             <th>Turno</th>
                             <th>Conductor</th>
                             <th>Estado</th>
-                            <th class="admin-only" style="display:${isAdmin ? 'table-cell' : 'none'}">Acciones</th>
+                            <th class="col-acc-terr" style="display:${veAccionesTerr() ? 'table-cell' : 'none'}">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="bitTerrCuerpo"></tbody>
@@ -259,7 +259,7 @@ function renderBitTerr() {
     if (lista.length === 0) {
         const vacio = total === 0
             ? `No hay registros de salidas en la bitácora para este territorio aún.<br>
-                ${isAdmin ? '<span style="font-size:0.82rem; color:#0284c7; font-weight:600; display:inline-block; margin-top:6px;">Usa el botón de arriba para registrar el primer avance.</span>' : ''}`
+                ${permitido('territorios.crear') ? '<span style="font-size:0.82rem; color:#0284c7; font-weight:600; display:inline-block; margin-top:6px;">Usa el botón de arriba para registrar el primer avance.</span>' : ''}`
             : 'Ningún registro coincide con los filtros.';
         tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px 16px; color:#71717a;">
             <i class="fa-solid fa-clipboard" style="font-size:2rem; color:#cbd5e1; margin-bottom:8px; display:block;"></i>${vacio}</td></tr>`;
@@ -295,9 +295,9 @@ function filaBitTerr(b, t, separa) {
             ? '<span class="badge badge-si">CIERRE</span>'
             : (b.estado_territorio === 'AVANCE' ? '<span class="badge badge-no">AVANCE</span>' : '<span class="badge badge-grp">INICIO</span>'));
 
-    const acciones = isAdmin
-        ? `<button class="btn-action btn-edit" onclick="editarBitacora(${b.id})" title="Editar registro"><i class="fa-solid fa-pen-to-square"></i></button>
-           <button class="btn-action btn-del" onclick="eliminarBitacoraDesdeModalTerritorio(${b.id}, '${t.id}')" title="Eliminar registro"><i class="fa-solid fa-trash-can"></i></button>`
+    const acciones = veAccionesTerr()
+        ? conPermiso('territorios.editar', `<button class="btn-action btn-edit" onclick="editarBitacora(${b.id})" title="Editar registro"><i class="fa-solid fa-pen-to-square"></i></button>`) + ' ' +
+          conPermiso('territorios.eliminar', `<button class="btn-action btn-del" onclick="eliminarBitacoraDesdeModalTerritorio(${b.id}, '${t.id}')" title="Eliminar registro"><i class="fa-solid fa-trash-can"></i></button>`)
         : '-';
 
     return `
@@ -311,13 +311,13 @@ function filaBitTerr(b, t, separa) {
                     <td>${esc(b.turno_nombre || '-')}</td>
                     <td>${esc(b.conductor_nombre || '-')}</td>
                     <td>${badgeTerr}</td>
-                    <td class="admin-only" style="display:${isAdmin ? 'table-cell' : 'none'}">${acciones}</td>
+                    <td class="col-acc-terr" style="display:${veAccionesTerr() ? 'table-cell' : 'none'}">${acciones}</td>
                 </tr>
     `;
 }
 
 async function abrirFormularioRegistroAvanceTerritorio(terrId) {
-    if (!isAdmin) return;
+    if (!permitido('territorios.crear')) return;
     if (cacheTerritorios.length === 0) await cargarTerritoriosData();
     const t = cacheTerritorios.find(x => String(x.id) === String(terrId) || String(x.numero) === String(terrId));
 
