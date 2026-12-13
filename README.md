@@ -24,6 +24,17 @@ Aplicación web para gestionar informes mensuales de servicio, directorio de pub
 
 ---
 
+## Base de datos de pruebas
+Para probar cambios sin tocar los datos reales:
+```bash
+node scripts/crear_base_pruebas.js --aplicar                # crea una copia (base `pruebas_umachiri`)
+node scripts/crear_base_pruebas.js --aplicar --reemplazar   # vuelve a copiar los datos actuales
+npm run pruebas                                             # la app en http://localhost:3001 usando la copia
+```
+En Vercel, para que la vista previa de una rama use la copia, define `DB_NAME=pruebas_umachiri` solo en el entorno *Preview*.
+
+---
+
 ## Arquitectura y Características Principales
 
 ### 1. Seguridad y Permisos

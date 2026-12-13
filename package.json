@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "pruebas": "node scripts/iniciar_pruebas.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
