@@ -12,7 +12,7 @@ async function cargarDashboard() {
         const container = document.getElementById('groups-progress-container'); container.innerHTML = '';
         const gruposInfo = {}; data.groups.totals.forEach(g => gruposInfo[g.grupo] = { total: g.total, reported: 0 });
         data.groups.reports.forEach(g => { if (gruposInfo[g.grupo]) gruposInfo[g.grupo].reported = g.count; });
-        Object.keys(gruposInfo).forEach(grpNum => { if (grpNum == 0) return; const g = gruposInfo[grpNum]; const percent = Math.round((g.reported / g.total) * 100) || 0; let color = 'var(--primary)'; if (percent === 100) color = 'var(--success)'; if (percent < 50) color = 'var(--danger)'; container.innerHTML += `<div class="group-item"><div class="group-info"><div class="group-name">Grupo ${grpNum} <span>(${g.reported}/${g.total})</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${percent}%; background:${color}"></div></div></div><div class="group-perc" style="color:${color}">${percent}%</div></div>`; });
+        Object.keys(gruposInfo).forEach(grpNum => { if (grpNum == 0) return; const g = gruposInfo[grpNum]; const percent = Math.round((g.reported / g.total) * 100) || 0; let color = 'var(--primary)'; if (percent === 100) color = 'var(--success)'; if (percent < 50) color = 'var(--danger)'; container.innerHTML += `<div class="group-item"><div class="group-info"><div class="group-name">${esc(nombreGrupo(grpNum))} <span>(${g.reported}/${g.total})</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${percent}%; background:${color}"></div></div></div><div class="group-perc" style="color:${color}">${percent}%</div></div>`; });
     } catch (error) { console.error(error); }
 }
 

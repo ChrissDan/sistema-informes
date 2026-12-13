@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../lib/db');
 const { MSG_TELEFONO, telefonoValido, limpiarTelefono, parseIds, MESES_ORDER, msgErr } = require('../lib/constantes');
 const { getMesActivo, pendienteSQL } = require('../lib/mes');
+const { existeGrupo } = require('../lib/grupos');
 
 const router = express.Router();
 
@@ -48,6 +49,7 @@ router.post('/api/publicadores', async (req, res) => {
     if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Solo Admin puede crear.' });
     if (!telefonoValido(req.body.telefono)) return res.status(400).json({ ok: false, msg: MSG_TELEFONO });
     try {
+        if (!await existeGrupo(grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const fechaFinal = fecha_ingreso ? fecha_ingreso : new Date();
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
@@ -67,6 +69,7 @@ router.put('/api/publicadores/:id', async (req, res) => {
     if (req.user.grupo != 0) return res.status(403).json({ ok: false, msg: 'Acceso denegado.' });
     if (!telefonoValido(req.body.telefono)) return res.status(400).json({ ok: false, msg: MSG_TELEFONO });
     try {
+        if (!await existeGrupo(grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
         await pool.query(

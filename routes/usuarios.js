@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const pool = require('../lib/db');
 const { msgErr, limpiarTelefono, telefonoValido, MSG_TELEFONO } = require('../lib/constantes');
 const { soloAdmin, invalidarAuth } = require('../lib/auth');
+const { existeGrupo } = require('../lib/grupos');
 
 const router = express.Router();
 
@@ -22,7 +23,7 @@ function validarUsuario(b, { passwordObligatoria }) {
     const grupo = parseInt(b.grupo);
     if (!nombre) return { error: 'El nombre es obligatorio.' };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return { error: 'Correo electrónico inválido.' };
-    if (isNaN(grupo) || grupo < 0 || grupo > 9) return { error: 'Grupo inválido (0 a 9).' };
+    if (isNaN(grupo) || grupo < 0) return { error: 'Grupo inválido.' };
     const password = b.password ? String(b.password) : '';
     if ((passwordObligatoria || password) && password.length < 6) return { error: 'La contraseña debe tener al menos 6 caracteres.' };
     const pidRaw = b.publicador_id;
@@ -32,6 +33,8 @@ function validarUsuario(b, { passwordObligatoria }) {
     const telefono = b.telefono === undefined ? undefined : limpiarTelefono(b.telefono);
     return { nombre, correo, grupo, password, publicador_id, telefono };
 }
+// 0 (super administrador) y 9 (supervisor) son roles; cualquier otro número debe ser un grupo que exista
+const grupoValido = async (g) => g === 0 || g === 9 || Boolean(await existeGrupo(g));
 // El publicador debe existir y no estar ya vinculado a otro usuario
 async function validarVinculo(publicadorId, usuarioId) {
     if (publicadorId === null) return null;
@@ -47,6 +50,7 @@ const errorUsuario = (res, error) => error.code === 'ER_DUP_ENTRY'
 router.post('/api/usuarios', soloAdmin, async (req, res) => {
     const v = validarUsuario(req.body, { passwordObligatoria: true }); if (v.error) return res.status(400).json({ ok: false, msg: v.error });
     try {
+        if (!await grupoValido(v.grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const err = await validarVinculo(v.publicador_id, 0); if (err) return res.status(400).json({ ok: false, msg: err });
         await pool.query('INSERT INTO usuarios (nombre, grupo, correo, password, publicador_id, telefono) VALUES (?, ?, ?, ?, ?, ?)',
             [v.nombre, v.grupo, v.correo, await bcrypt.hash(v.password, 10), v.publicador_id, v.publicador_id ? null : (v.telefono ?? null)]);
@@ -62,6 +66,7 @@ router.put('/api/usuarios/:id', soloAdmin, async (req, res) => {
     const v = validarUsuario(req.body, { passwordObligatoria: false }); if (v.error) return res.status(400).json({ ok: false, msg: v.error });
     if (req.params.id == req.user.id && v.grupo != 0) return res.status(400).json({ ok: false, msg: 'No puedes quitarte a ti mismo el rol de administrador.' });
     try {
+        if (!await grupoValido(v.grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const err = await validarVinculo(v.publicador_id, req.params.id); if (err) return res.status(400).json({ ok: false, msg: err });
         const campos = ['nombre=?', 'grupo=?', 'correo=?', 'publicador_id=?']; const vals = [v.nombre, v.grupo, v.correo, v.publicador_id];
         if (v.password) { campos.push('password=?'); vals.push(await bcrypt.hash(v.password, 10)); }

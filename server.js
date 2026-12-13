@@ -21,6 +21,7 @@ app.use('/api', autenticar);
 app.use('/api', filtroGrupo);
 app.use('/api', esquemaListo);               // crea columnas/tablas nuevas la primera vez (idempotente)
 
+app.use(require('./routes/grupos'));         // grupos configurables
 app.use(require('./routes/cierres'));        // mes activo y cierres
 app.use(require('./routes/dashboard'));
 app.use(require('./routes/publicadores'));

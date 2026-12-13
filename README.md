@@ -35,6 +35,8 @@ Aplicación web para gestionar informes mensuales de servicio, directorio de pub
   - `grupo = 9` (**Supervisor**): vista global de auditoría.
   - `grupo = 1..8` (**Encargados de grupo**): acceso restringido exclusivamente a los publicadores e informes de su propio grupo.
 
+- **Grupos configurables** (*Configuración → Grupos*, solo super administrador): crear, renombrar, desactivar o eliminar. Las listas de todo el sistema salen de ahí (tabla `grupos`, la misma que crea `db_setup.js`). Un grupo con historial no se elimina, se desactiva. Los números 0 y 9 no se usan para grupos porque identifican al super administrador y al supervisor.
+
 ### 2. Año de Servicio, Mes Activo y Cierres
 - **Año de servicio**: comprende de **septiembre a agosto** (ej. Septiembre 2025 – Agosto 2026 corresponde al año de servicio `2026`).
 - **Regla del Mes Activo (`GET /api/mes-activo`)**:

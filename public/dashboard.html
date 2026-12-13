@@ -63,6 +63,8 @@
                         class="fa-solid fa-user-shield"></i> Usuarios</a></li>
             <li class="admin-only"><a onclick="showView('cierres'); toggleSidebar(false)" id="nav-cierres"><i
                         class="fa-solid fa-lock-open"></i> Gestión de Cierres</a></li>
+            <li class="admin-only"><a onclick="showView('configuracion'); toggleSidebar(false)" id="nav-configuracion"><i
+                        class="fa-solid fa-gear"></i> Configuración</a></li>
         </ul>
         <div class="user-panel">
             <div class="user-info">
@@ -929,6 +931,33 @@
                 </div>
             </div>
 
+            <!-- CONFIGURACIÓN (solo super administrador) -->
+            <div id="view-configuracion" class="section-view">
+                <div class="card">
+                    <div class="card-header-flex">
+                        <h3><i class="fa-solid fa-people-group"></i> Grupos</h3>
+                        <button type="button" class="btn-primary" onclick="crearGrupo()">
+                            <i class="fa-solid fa-plus"></i> Nuevo grupo
+                        </button>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>N.º</th>
+                                    <th>Nombre</th>
+                                    <th>Publicadores activos</th>
+                                    <th>Usuarios</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaGrupos"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <!-- CIERRES -->
             <div id="view-cierres" class="section-view">
                 <div class="card" style="max-width: 500px; margin: 0 auto; padding: 20px;">
@@ -1426,6 +1455,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <!-- Scripts del panel: el ORDEN importa (comparten ámbito global) -->
     <script src="js/core.js" defer></script>
+    <script src="js/grupos.js" defer></script>
     <script src="js/buscador.js" defer></script>
     <script src="js/informes.js" defer></script>
     <script src="js/publicadores.js" defer></script>
