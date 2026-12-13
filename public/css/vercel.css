@@ -1710,3 +1710,28 @@ html[data-theme="dark"] tr.bit-vuelta-inicio td { border-top-color: #ededed !imp
 .perm-fila select.perm-select { width: 120px; flex: none; margin: 0; padding-top: 4px; padding-bottom: 4px; }
 button[data-solo-ve], button.btn-add-new:disabled, button:disabled[title] { opacity: 0.45; cursor: not-allowed; }
 .switch input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }
+
+/* Mi Servicio */
+.nav-seccion { padding: 14px 16px 4px; font-size: 0.68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8f8f8f; }
+.nocasa-estrecho { max-width: 760px; margin-left: auto; margin-right: auto; }
+#formMiInforme textarea, #formNoCasa textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.nocasa-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.nocasa-todos { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; cursor: pointer; }
+.nocasa-todos input, .nocasa-check { width: 20px; height: 20px; min-width: 20px; flex: 0 0 auto; margin: 0; }
+.nocasa-item { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.nocasa-cuerpo { flex: 1; min-width: 0; font-size: 0.86rem; overflow-wrap: anywhere; }
+.nocasa-lugar { font-size: 0.75rem; color: var(--text-muted); }
+.nocasa-direccion { font-weight: 600; font-size: 0.95rem; margin: 2px 0; }
+.nocasa-nota { color: var(--text-muted); white-space: pre-line; }
+.nocasa-visitas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nocasa-visita { border: 1px solid var(--border-strong); background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 0.75rem; cursor: pointer; box-shadow: none; }
+.nocasa-visita.hecha { background: #d1fae5; border-color: #a7f3d0; color: #065f46; }
+.nocasa-acciones { display: flex; flex-direction: column; gap: 6px; }
+.nocasa-vacio { color: var(--text-muted); text-align: center; padding: 20px 0; }
+#view-noencasa .form-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+#view-noencasa .form-grid input, #view-noencasa .form-grid select { min-width: 0; margin-bottom: 0; }
+.nocasa-barra button { width: auto; flex: 1 1 0; min-width: 0; margin: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.nocasa-todos { flex: 1 0 100%; }
+@media (min-width: 700px) { .nocasa-todos { flex: 1 1 auto; } .nocasa-barra button { flex: 0 0 auto; } }
+#view-miinforme table { min-width: 0; width: 100%; }
+#view-miinforme th, #view-miinforme td { padding: 10px 8px; }

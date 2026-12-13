@@ -130,7 +130,7 @@ const session = JSON.parse(localStorage.getItem('user_session')); if (!session) 
 function logout() { localStorage.removeItem('user_session'); localStorage.removeItem('auth_token'); localStorage.removeItem('user_perms'); sessionStorage.removeItem('pin_token'); window.location.href = '/index.html'; } document.getElementById('btnLogoutSide').addEventListener('click', logout);
 const isAdmin = yo.esSuper; const isGlobal = yo.global;   // Super Admin · trabaja con todos los grupos
 const sidebarTitle = document.getElementById('sidebarTitle');
-sidebarTitle.textContent = isAdmin ? 'ADMINISTRADOR' : (isGlobal ? yo.perfil.toUpperCase() : 'GRUPO ' + session.grupo);
+sidebarTitle.textContent = isAdmin ? 'ADMINISTRADOR' : (yo.propio ? 'MI SERVICIO' : (isGlobal ? yo.perfil.toUpperCase() : 'GRUPO ' + session.grupo));
 document.getElementById('userRole').textContent = isAdmin ? 'Acceso Total' : yo.perfil;
 document.getElementById('userName').textContent = session.nombre; document.getElementById('userAvatar').textContent = session.nombre.charAt(0).toUpperCase();
 
@@ -205,8 +205,8 @@ function showView(viewName) {
     document.querySelectorAll('.nav-links a').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewName}`).classList.add('active');
     document.getElementById(`nav-${viewName}`).classList.add('active');
-    const titles = { 'dashboard': 'Dashboard General', 'informes': 'Gestión de Informes', 'publicadores': 'Directorio Publicadores', 'territorios': 'Gestión de Territorios', 'usuarios': 'Administración Usuarios', 'reportes': 'Centro de Reportes', 'reuniones': 'Asistencia Reuniones', 'cierres': 'Gestión de Cierres', 'configuracion': 'Configuración' };
-    const icons = { 'dashboard': 'gauge-high', 'informes': 'file-lines', 'publicadores': 'users', 'territorios': 'map-location-dot', 'usuarios': 'user-shield', 'reportes': 'print', 'reuniones': 'users-rectangle', 'cierres': 'lock-open', 'configuracion': 'gear' };
+    const titles = { 'dashboard': 'Dashboard General', 'informes': 'Gestión de Informes', 'publicadores': 'Directorio Publicadores', 'territorios': 'Gestión de Territorios', 'usuarios': 'Administración Usuarios', 'reportes': 'Centro de Reportes', 'reuniones': 'Asistencia Reuniones', 'cierres': 'Gestión de Cierres', 'configuracion': 'Configuración', 'miinforme': 'Mi informe', 'noencasa': 'No en casa' };
+    const icons = { 'dashboard': 'gauge-high', 'informes': 'file-lines', 'publicadores': 'users', 'territorios': 'map-location-dot', 'usuarios': 'user-shield', 'reportes': 'print', 'reuniones': 'users-rectangle', 'cierres': 'lock-open', 'configuracion': 'gear', 'miinforme': 'file-pen', 'noencasa': 'door-closed' };
     document.getElementById('pageTitle').innerHTML = `<i class="fa-solid fa-${icons[viewName]}" style="color:var(--primary)"></i> ${titles[viewName]}`;
 
     if (viewName === 'informes') { document.getElementById('infMesLabel').textContent = MESES[mesIndexInformes]; cargarTablaInformes(); cargarPublicadoresSelect(isGlobal ? 1 : session.grupo, 'pending'); verificarCierres(); }
@@ -217,6 +217,8 @@ function showView(viewName) {
     if (viewName === 'cierres') cargarTablaCierres();
     if (viewName === 'configuracion') { cargarGrupos(); cargarPerfiles(); }
     if (viewName === 'territorios') cargarVistaTerritorios();
+    if (viewName === 'miinforme') cargarMiInforme();
+    if (viewName === 'noencasa') cargarNoCasa();
 }
 
 function abrirModal(tipo, id = null) {
@@ -225,6 +227,7 @@ function abrirModal(tipo, id = null) {
     if (modulo && !permitido(`${modulo}.${id ? 'editar' : 'crear'}`)) return;
     const modalWrapper = document.getElementById('mainModal'); const modalBody = document.getElementById('modalBody'); const modalTitle = document.getElementById('modalTitle'); modalBody.innerHTML = ''; let formId = '';
     if (tipo === 'informe') { formId = 'formInforme'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Informe' : '<i class="fa-solid fa-circle-plus"></i> Nuevo Informe'; if (!id) resetFormInforme(true); } else if (tipo === 'publicador') { formId = 'formPublicador'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Publicador' : '<i class="fa-solid fa-user-plus"></i> Nuevo Publicador'; if (!id) resetFormPub(); } else if (tipo === 'reunion') { formId = 'formReunion'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Asistencia' : '<i class="fa-solid fa-calendar-plus"></i> Registrar Asistencia'; if (!id) resetFormReu(); } else if (tipo === 'usuario') { formId = 'formUsuario'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Usuario' : '<i class="fa-solid fa-user-shield"></i> Crear Usuario'; if (!id) resetFormUser(); } else if (tipo === 'territorio') { formId = 'formTerritorio'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Territorio' : '<i class="fa-solid fa-map"></i> Nuevo Territorio'; if (!id) resetFormTerritorio(); } else if (tipo === 'conductor') { formId = 'formConductor'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Conductor' : '<i class="fa-solid fa-user-tie"></i> Registrar Conductor'; if (!id) resetFormConductor(); } else if (tipo === 'turno') { formId = 'formTurno'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Turno' : '<i class="fa-solid fa-clock"></i> Crear Turno de Predicación'; if (!id) resetFormTurno(); } else if (tipo === 'bitacora') { formId = 'formBitacora'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar Registro de Bitácora' : '<i class="fa-solid fa-pen-to-square"></i> Registrar Avance en Bitácora'; if (!id) resetFormBitacora(); } else if (tipo === 'importarWA') { formId = 'formImportarWA'; modalTitle.innerHTML = '<i class="fa-brands fa-whatsapp"></i> Importar avances de WhatsApp'; }
+    if (tipo === 'nocasa') { formId = 'formNoCasa'; modalTitle.innerHTML = id ? '<i class="fa-solid fa-pen"></i> Editar dirección' : '<i class="fa-solid fa-door-closed"></i> No en casa'; }
     const form = document.getElementById(formId); if (form) { form.style.display = 'grid'; modalBody.appendChild(form); } modalWrapper.classList.add('active');
 }
 function cerrarModal() {

@@ -51,6 +51,8 @@ const leerPerfil = async (id) => (await pool.query('SELECT id, nombre, alcance, 
 // usuarios.grupo es el alcance de los datos: un grupo, o bien 0 (super admin) / 9 (todos los grupos)
 async function grupoSegunPerfil(perfil, grupo, publicadorId) {
     if (perfil.es_super) return { grupo: 0 };
+    // "Solo lo suyo": necesita su ficha de publicador; se guarda -1 para que no cuente como encargado de ningún grupo
+    if (perfil.alcance === 'PROPIO') return publicadorId ? { grupo: -1 } : { error: 'Vincula este usuario a su publicador.' };
     if (perfil.alcance !== 'GRUPO') return { grupo: 9 };
     const delPublicador = await grupoDelPublicador(publicadorId);
     if (delPublicador) return { grupo: delPublicador };
@@ -102,6 +104,7 @@ router.delete('/api/usuarios/:id', async (req, res) => {
     try {
         if (!await puedeAdministrar(req, res, req.params.id)) return;
         await pool.query('DELETE FROM usuarios WHERE id = ?', [req.params.id]);
+        await pool.query('DELETE FROM no_en_casa WHERE usuario_id = ?', [req.params.id]);
         invalidarAuth(req.params.id); res.json({ ok: true });
     } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }
 });

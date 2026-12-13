@@ -65,6 +65,11 @@
                         class="fa-solid fa-lock-open"></i> Gestión de Cierres</a></li>
             <li data-mod="configuracion"><a onclick="showView('configuracion'); toggleSidebar(false)" id="nav-configuracion"><i
                         class="fa-solid fa-gear"></i> Configuración</a></li>
+            <li data-mod="servicio" class="nav-seccion">Mi Servicio</li>
+            <li data-mod="miinforme"><a onclick="showView('miinforme'); toggleSidebar(false)" id="nav-miinforme"><i
+                        class="fa-solid fa-file-pen"></i> Mi informe</a></li>
+            <li data-mod="noencasa"><a onclick="showView('noencasa'); toggleSidebar(false)" id="nav-noencasa"><i
+                        class="fa-solid fa-door-closed"></i> No en casa</a></li>
         </ul>
         <div class="user-panel">
             <div class="user-info">
@@ -985,6 +990,53 @@
             </div>
 
             <!-- CIERRES -->
+            <div id="view-miinforme" class="section-view">
+                <div class="card nocasa-estrecho"><p id="miInformeAviso" class="nocasa-vacio" style="display:none"></p>
+                <div id="miInformeContenido">
+                    <div class="card-header-flex"><h3 id="miInformeTitulo">Mi informe</h3><span id="miInformeEstado" class="badge badge-gray"></span></div>
+                    <form id="formMiInforme">
+                        <div class="form-grid">
+                            <div><label>¿Participaste en el ministerio?</label>
+                                <select name="predico" onchange="alCambiarParticipacion()" required>
+                                    <option value="">-- Seleccione --</option><option value="SI">Sí</option><option value="NO">No</option>
+                                </select></div>
+                            <div id="miCursosWrap"><label>Cursos bíblicos</label><input name="cursos" type="number" min="0" max="99" inputmode="numeric"></div>
+                            <div id="miHorasWrap"><label>Horas <span class="label-hint" id="miMeta"></span></label><input name="horas" type="number" min="0" max="744" step="0.5" inputmode="decimal"></div>
+                        </div>
+                        <label>Comentarios <span class="label-hint">(Opcional)</span></label>
+                        <textarea name="comentarios" rows="2" maxlength="500"></textarea>
+                        <button type="submit" class="btn-primary" id="btnEnviarMiInforme" data-perm="servicio.informe" style="margin-top:14px;">Enviar mi informe</button>
+                    </form>
+                </div></div>
+                <div class="card nocasa-estrecho" style="margin-top:20px;">
+                    <h3>Mi historial del año</h3>
+                    <div class="table-container"><table>
+                        <thead><tr><th>Mes</th><th>Participé</th><th>Horas</th><th>Cursos</th></tr></thead>
+                        <tbody id="miHistorial"></tbody>
+                    </table></div>
+                </div>
+            </div>
+
+            <div id="view-noencasa" class="section-view">
+                <div class="card nocasa-estrecho">
+                    <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estas direcciones</h3>
+                        <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="nuevoNoCasa()"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
+                    <div class="form-grid">
+                        <div><label>Desde</label><input type="date" id="noCasaDesde" onchange="pintarNoCasa()"></div>
+                        <div><label>Hasta</label><input type="date" id="noCasaHasta" onchange="pintarNoCasa()"></div>
+                        <div><label>Territorio</label><select id="noCasaTerritorio" onchange="pintarNoCasa()"><option value="">(Todos)</option></select></div>
+                        <div><label>Calle</label><input id="noCasaCalle" placeholder="Buscar calle" oninput="pintarNoCasa()"></div>
+                    </div>
+                    <div class="nocasa-barra">
+                        <label class="nocasa-todos"><input type="checkbox" id="noCasaTodos" onchange="marcarTodosNoCasa(this.checked)"> <span id="noCasaCuenta"></span></label>
+                        <button type="button" class="btn-cancel" onclick="limpiarFiltrosNoCasa()">Limpiar filtros</button>
+                        <button type="button" class="btn-cancel" id="noCasaCopiar" onclick="copiarNoCasa()"><i class="fa-solid fa-copy"></i> Copiar</button>
+                        <button type="button" class="btn-primary" id="noCasaWhatsapp" onclick="compartirNoCasa()"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
+                    </div>
+                    <div id="noCasaLista"></div>
+                </div>
+            </div>
+
             <div id="view-cierres" class="section-view">
                 <div class="card" style="max-width: 500px; margin: 0 auto; padding: 20px;">
                     <h3 style="color: #1e293b; margin-bottom: 5px;"><i class="fa-solid fa-lock-open"
@@ -1002,6 +1054,25 @@
 
     <!-- FORMULARIOS OCULTOS -->
     <div id="formsContainer" style="display:none;">
+        <!-- FORMULARIO: NO EN CASA -->
+        <form id="formNoCasa" class="form-layout">
+            <input type="hidden" id="noCasaId">
+            <div class="col-span-1"><label>Fecha</label><input type="date" name="fecha" required></div>
+            <div class="col-span-1"><label>Territorio</label><select name="territorio" id="noCasaFormTerritorio"><option value="">(Sin territorio)</option></select></div>
+            <div class="col-span-1"><label>Manzana</label><input name="manzana" maxlength="20"></div>
+            <div class="col-span-1"><label>Calle</label><input name="calle" maxlength="120"></div>
+            <div class="col-span-1"><label>Número de casa</label><input name="numero_casa" maxlength="20"></div>
+            <div class="col-span-1"><label>Número de medidor</label><input name="numero_medidor" maxlength="30"></div>
+            <div class="col-span-2"><label>Ubicación en Maps</label>
+                <input name="ubicacion" type="url" maxlength="300" placeholder="Pega el enlace o usa tu ubicación">
+                <button type="button" class="btn-cancel" id="btnMiUbicacion" onclick="usarMiUbicacion()" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación</button></div>
+            <div class="col-span-2"><label>Descripción</label><textarea name="descripcion" rows="2" maxlength="500"></textarea></div>
+            <div class="col-span-1"><label>1ª visita</label><input type="date" name="visita1"></div>
+            <div class="col-span-1"><label>2ª visita</label><input type="date" name="visita2"></div>
+            <div class="col-span-1"><label>3ª visita</label><input type="date" name="visita3"></div>
+            <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.no_en_casa"><i class="fa-solid fa-floppy-disk"></i> Guardar</button></div>
+        </form>
+
         <!-- FORMULARIO: INFORME MENSUAL -->
         <form id="formInforme" class="form-layout">
             <input type="hidden" name="id" id="informeId">
@@ -1497,6 +1568,7 @@
     <script src="js/graficas.js" defer></script>
     <script src="js/usuarios.js" defer></script>
     <script src="js/perfiles.js" defer></script>
+    <script src="js/servicio.js" defer></script>
     <script src="js/territorios-catalogo.js" defer></script>
     <script src="js/territorios-detalle.js" defer></script>
     <script src="js/programa-predicacion.js" defer></script>

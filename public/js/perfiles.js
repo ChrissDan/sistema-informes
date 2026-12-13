@@ -10,7 +10,7 @@ async function cargarPerfiles() {
     document.getElementById('tablaPerfiles').innerHTML = cachePerfiles.perfiles.map(p => `
         <tr>
             <td><strong>${esc(p.nombre)}</strong></td>
-            <td>${p.alcance === 'GRUPO' ? 'Solo el grupo del usuario' : 'Todos los grupos'}</td>
+            <td>${({ GRUPO: 'Solo el grupo del usuario', PROPIO: 'Solo lo suyo' })[p.alcance] || 'Todos los grupos'}</td>
             <td>${p.usuarios}</td>
             <td style="white-space:nowrap;">${p.es_super ? '<span class="badge badge-gray">Control total</span>' : `
                 <button class="btn-action btn-edit" onclick="editarPerfil(${p.id})" title="Editar permisos"><i class="fa-solid fa-pen-to-square"></i></button>
@@ -40,13 +40,14 @@ function editarPerfil(id, copiar) {
                 <select id="perfilAlcance">
                     <option value="TODOS">Todos los grupos</option>
                     <option value="GRUPO" ${perfil.alcance === 'GRUPO' ? 'selected' : ''}>Solo el grupo del usuario</option>
+                    <option value="PROPIO" ${perfil.alcance === 'PROPIO' ? 'selected' : ''}>Solo lo suyo (Mi Servicio)</option>
                 </select>
             </div>
         </div>
         <p class="perm-ayuda"><b>Directo</b>: lo hace sin PIN · <b>Con PIN</b>: pide el PIN · <b>Solo ve</b>: el botón aparece desactivado · <b>Oculto</b>: no aparece.</p>
         <div class="perm-lista">
             ${cachePerfiles.modulos.map(m => `
-            <div class="perm-modulo">
+            <div class="perm-modulo" data-modulo="${m.clave}">
                 <div class="perm-fila perm-cabecera"><span>${esc(m.nombre)}</span>${selectorNivel(`${m.clave}.ver`, perfil.permisos[`${m.clave}.ver`] || 'O')}</div>
                 ${m.acciones.map(a => `<div class="perm-fila"><span>${esc(a.nombre)}</span>${selectorNivel(`${m.clave}.${a.clave}`, perfil.permisos[`${m.clave}.${a.clave}`] || 'O')}</div>`).join('')}
             </div>`).join('')}
@@ -61,6 +62,11 @@ function editarPerfil(id, copiar) {
         sel.addEventListener('change', ajustar);
         ajustar();
     });
+    // "Solo lo suyo" no puede abrir otros módulos: se esconden
+    const alcance = editor.querySelector('#perfilAlcance');
+    const porAlcance = () => editor.querySelectorAll('.perm-modulo').forEach(c => { c.style.display = alcance.value === 'PROPIO' && c.dataset.modulo !== 'servicio' ? 'none' : ''; });
+    alcance.addEventListener('change', porAlcance);
+    porAlcance();
     editor.style.display = '';
     editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const pool = require('../lib/db');
 const { msgErr } = require('../lib/constantes');
 const { soloAdmin, firmarPin, invalidarAuth, MINUTOS_PIN } = require('../lib/auth');
-const { NIVELES, MODULOS, limpiarPermisos, nivelDe, CLAVES } = require('../lib/permisos');
+const { NIVELES, MODULOS, limpiarPermisos, nivelDe, CLAVES, soloPropios } = require('../lib/permisos');
 
 const router = express.Router();
 const falla = (res, error) => res.status(500).json({ ok: false, msg: msgErr(error) });
@@ -15,7 +15,7 @@ router.get('/api/yo', async (req, res) => {
         const [[u]] = await pool.query('SELECT nombre, correo, pin_hash FROM usuarios WHERE id = ?', [req.user.id]);
         res.json({
             id: req.user.id, nombre: u.nombre, correo: u.correo, grupo: req.user.grupo,
-            perfil: req.user.perfil, esSuper: req.user.esSuper, global: req.user.global, tienePin: Boolean(u.pin_hash),
+            perfil: req.user.perfil, propio: req.user.propio, esSuper: req.user.esSuper, global: req.user.global, tienePin: Boolean(u.pin_hash),
             permisos: Object.fromEntries(CLAVES.map(c => [c, nivelDe(req.user, c)]))
         });
     } catch (error) { falla(res, error); }
@@ -83,7 +83,8 @@ async function validarPerfil(body, idActual) {
     if (nombre.length > 60) return { error: 'El nombre es demasiado largo.' };
     const [otros] = await pool.query('SELECT id, nombre FROM perfiles');
     if (otros.some(o => o.id !== idActual && String(o.nombre).toLowerCase() === nombre.toLowerCase())) return { error: 'Ya existe un perfil con ese nombre.' };
-    return { nombre, alcance: body.alcance === 'GRUPO' ? 'GRUPO' : 'TODOS', permisos: JSON.stringify(limpiarPermisos(body.permisos)) };
+    const alcance = ['GRUPO', 'PROPIO'].includes(body.alcance) ? body.alcance : 'TODOS';
+    return { nombre, alcance, permisos: JSON.stringify((alcance === 'PROPIO' ? soloPropios : limpiarPermisos)(body.permisos)) };
 }
 
 router.post('/api/perfiles', soloAdmin, async (req, res) => {
