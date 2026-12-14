@@ -50,11 +50,21 @@ const yo = cargarYo();
 const nivel = (clave) => yo.esSuper ? 'D' : ((yo.permisos || {})[clave] || 'O');
 const visible = (clave) => nivel(clave) !== 'O';
 const permitido = (clave) => nivel(clave) === 'D' || nivel(clave) === 'P';
-// Las pantallas de "Mi Servicio" no son módulos: cada una depende de una acción de "servicio"
-const VISTAS_SERVICIO = { servicio: 'servicio.ver', miinforme: 'servicio.informe', horas: 'servicio.horas', revisitas: 'servicio.revisitas',
-    estudios: 'servicio.estudios', noencasa: 'servicio.no_en_casa' };
-// Con la contraseña inicial pendiente no se abre ningún módulo
-const veModulo = (modulo) => yo.debeCambiarClave ? false : modulo === 'configuracion' ? yo.esSuper : visible(VISTAS_SERVICIO[modulo] || `${modulo}.ver`);
+// Cuándo se puede abrir cada pantalla. Las que no figuran son módulos: basta con poder verlos.
+const PANTALLAS = {
+    miinforme: () => visible('servicio.informe'),
+    horas: () => visible('servicio.horas'),
+    revisitas: () => visible('servicio.revisitas') || visible('servicio.estudios'),
+    noencasa: () => visible('servicio.no_en_casa'),
+    perfiles: () => yo.esSuper,
+    grupos: () => yo.esSuper
+};
+// Con la contraseña inicial pendiente no se abre ninguna
+function veModulo(vista) {
+    if (yo.debeCambiarClave) return false;
+    if (vista.startsWith('terr-')) return visible('territorios.ver');
+    return PANTALLAS[vista] ? PANTALLAS[vista]() : visible(`${vista}.ver`);
+}
 
 // Botón generado desde JavaScript: no aparece si está oculto y sale desactivado si es "solo ve"
 function conPermiso(clave, html) {
@@ -66,7 +76,7 @@ function conPermiso(clave, html) {
 
 const veAccionesTerr = () => visible('territorios.editar') || visible('territorios.eliminar');
 // Si el Dashboard está oculto para el perfil, se entra por el primer módulo que sí ve
-const primeraVista = () => ['dashboard', 'informes', 'reuniones', 'publicadores', 'territorios', 'reportes', 'usuarios', 'cierres', 'miinforme', 'horas', 'revisitas', 'estudios', 'noencasa'].find(veModulo);
+const primeraVista = () => ['dashboard', 'informes', 'reuniones', 'publicadores', 'terr-resumen', 'reportes', 'usuarios', 'cierres', 'miinforme', 'horas', 'revisitas', 'noencasa'].find(veModulo);
 
 // Elementos fijos del HTML marcados con data-perm="modulo.accion" (y data-solo-todos = exige todos los grupos)
 function aplicarPermisos() {
@@ -78,6 +88,8 @@ function aplicarPermisos() {
         if (n === 'V' && el.tagName === 'BUTTON') { el.disabled = true; el.title = 'Tu perfil solo permite ver'; }
     });
     document.querySelectorAll('#sidebar [data-mod]').forEach(li => { li.style.display = veModulo(li.dataset.mod) ? '' : 'none'; });
+    // Una sección sin nada que abrir no se muestra
+    document.querySelectorAll('#sidebar .nav-grupo').forEach(g => { g.style.display = [...g.querySelectorAll('li[data-mod]')].some(li => veModulo(li.dataset.mod)) ? '' : 'none'; });
     document.querySelectorAll('.global-view').forEach(el => {
         el.style.display = !yo.global ? 'none' : (el.tagName === 'TH' || el.tagName === 'TD' ? 'table-cell' : 'block');
     });

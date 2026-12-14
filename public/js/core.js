@@ -114,7 +114,7 @@ function cambiarAnioGlobal() {
     const viewActualElement = document.querySelector('.section-view.active');
     if (viewActualElement) {
         const viewActual = viewActualElement.id.replace('view-', '');
-        showView(viewActual); 
+        showView(document.querySelector('.nav-links a.active').id.replace('nav-', ''));   // el menú sabe qué pantalla es
         
         // >>> NUEVO: Si estamos en el Dashboard, forzar la recarga de los 3 gráficos <<<
         if (viewActual === 'dashboard') {
@@ -199,14 +199,29 @@ function cambiarMesInformes(direccion) { mesIndexInformes += direccion; if (mesI
 
 async function verificarInactivos() { try { const grp = isGlobal ? 0 : session.grupo; const res = await fetch(`/api/check-inactivos?grupo=${grp}`); const data = await res.json(); if (data.candidatos && data.candidatos.length > 0) { let listaHtml = `<ul style="text-align:left; font-size:0.9rem; max-height:200px; overflow-y:auto;">`; data.candidatos.forEach(c => { listaHtml += `<li><b>G${c.grupo}</b> - ${esc(c.nombre)} <span style="color:#ef4444; font-weight:bold;">(Hace ${c.meses_sin_informar} meses)</span></li>`; }); listaHtml += `</ul>`; Swal.fire({ title: '⚠️ Irregulares Detectados', html: `Los siguientes publicadores llevan varios <b>meses cerrados</b> sin informar:<br><br>${listaHtml}`, icon: 'warning', confirmButtonText: 'Entendido' }); } } catch (e) { console.error(e); } }
 
+// Secciones plegables del menú
+function alternarSeccion(boton, abrir) {
+    const grupo = boton.closest('.nav-grupo');
+    const abierta = grupo.classList.toggle('abierta', abrir);
+    boton.setAttribute('aria-expanded', abierta);
+    // Solo una sección abierta a la vez, para que el menú no se alargue
+    if (abierta) document.querySelectorAll('.nav-grupo.abierta').forEach(g => { if (g !== grupo) { g.classList.remove('abierta'); g.querySelector('.nav-seccion').setAttribute('aria-expanded', false); } });
+}
+
 function showView(viewName) {
     if (!veModulo(viewName)) return;
     document.querySelectorAll('.section-view').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-links a').forEach(el => el.classList.remove('active'));
-    document.getElementById(`view-${viewName}`).classList.add('active');
-    document.getElementById(`nav-${viewName}`).classList.add('active');
-    const titles = { 'dashboard': 'Dashboard General', 'informes': 'Gestión de Informes', 'publicadores': 'Directorio Publicadores', 'territorios': 'Gestión de Territorios', 'usuarios': 'Administración Usuarios', 'reportes': 'Centro de Reportes', 'reuniones': 'Asistencia Reuniones', 'cierres': 'Gestión de Cierres', 'configuracion': 'Configuración', 'miinforme': 'Mi informe', 'horas': 'Horas', 'revisitas': 'Revisitas', 'estudios': 'Estudios', 'noencasa': 'No en casa' };
-    const icons = { 'dashboard': 'gauge-high', 'informes': 'file-lines', 'publicadores': 'users', 'territorios': 'map-location-dot', 'usuarios': 'user-shield', 'reportes': 'print', 'reuniones': 'users-rectangle', 'cierres': 'lock-open', 'configuracion': 'gear', 'miinforme': 'file-pen', 'horas': 'stopwatch', 'revisitas': 'comments', 'estudios': 'book-open', 'noencasa': 'door-closed' };
+    // Las cinco opciones de Predicación comparten la vista de territorios
+    const esTerritorio = viewName.startsWith('terr-');
+    document.getElementById(`view-${esTerritorio ? 'territorios' : viewName}`).classList.add('active');
+    const enlace = document.getElementById(`nav-${viewName}`);
+    enlace.classList.add('active');
+    const grupo = enlace.closest('.nav-grupo');
+    if (grupo) alternarSeccion(grupo.querySelector('.nav-seccion'), true);
+    else document.querySelectorAll('.nav-grupo.abierta .nav-seccion').forEach(b => alternarSeccion(b, false));
+    const titles = { 'dashboard': 'Dashboard General', 'informes': 'Gestión de Informes', 'publicadores': 'Directorio Publicadores', 'terr-resumen': 'Avance y bitácora', 'terr-catalogo': 'Territorios', 'terr-conductores': 'Conductores', 'terr-turnos': 'Turnos', 'terr-programa': 'Programa de predicación', 'usuarios': 'Administración Usuarios', 'reportes': 'Centro de Reportes', 'reuniones': 'Asistencia Reuniones', 'cierres': 'Cierre de mes', 'perfiles': 'Perfiles y permisos', 'grupos': 'Grupos', 'miinforme': 'Mi informe', 'horas': 'Horas', 'revisitas': 'Revisitas y estudios', 'noencasa': 'No en casa' };
+    const icons = { 'dashboard': 'gauge-high', 'informes': 'file-lines', 'publicadores': 'users', 'terr-resumen': 'map-location-dot', 'terr-catalogo': 'layer-group', 'terr-conductores': 'user-tie', 'terr-turnos': 'clock', 'terr-programa': 'calendar-check', 'usuarios': 'user-shield', 'reportes': 'print', 'reuniones': 'users-rectangle', 'cierres': 'lock-open', 'perfiles': 'id-badge', 'grupos': 'people-group', 'miinforme': 'file-pen', 'horas': 'stopwatch', 'revisitas': 'comments', 'noencasa': 'door-closed' };
     document.getElementById('pageTitle').innerHTML = `<i class="fa-solid fa-${icons[viewName]}" style="color:var(--primary)"></i> ${titles[viewName]}`;
 
     if (viewName === 'informes') { document.getElementById('infMesLabel').textContent = MESES[mesIndexInformes]; cargarTablaInformes(); cargarPublicadoresSelect(isGlobal ? 1 : session.grupo, 'pending'); verificarCierres(); }
@@ -215,13 +230,13 @@ function showView(viewName) {
     if (viewName === 'dashboard') cargarDashboard();
     if (viewName === 'reuniones') cargarTablaReuniones();
     if (viewName === 'cierres') cargarTablaCierres();
-    if (viewName === 'configuracion') { cargarGrupos(); cargarPerfiles(); }
-    if (viewName === 'territorios') cargarVistaTerritorios();
+    if (viewName === 'grupos') cargarGrupos();
+    if (viewName === 'perfiles') cargarPerfiles();
+    if (esTerritorio) { mostrarSubTabTerritorio(viewName.slice(5)); cargarVistaTerritorios(); }
     if (viewName === 'miinforme') cargarMiInforme();
     if (viewName === 'noencasa') cargarNoCasa();
     if (viewName === 'horas') cargarHoras();
-    if (viewName === 'revisitas') cargarRevisitas();
-    if (viewName === 'estudios') cargarEstudios();
+    if (viewName === 'revisitas') mostrarPestanaPersonas();
 }
 
 function abrirModal(tipo, id = null) {

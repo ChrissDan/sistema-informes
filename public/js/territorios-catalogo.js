@@ -12,11 +12,8 @@ let manzanasEstadoSeleccionadoMap = new Map();
 let infoManzanasActual = null;
 
 function mostrarSubTabTerritorio(tab) {
-    document.querySelectorAll('.terr-tab').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.terr-subview').forEach(v => v.classList.remove('active'));
-    const btn = document.getElementById('tab-terr-' + tab);
     const view = document.getElementById('subview-terr-' + tab);
-    if (btn) btn.classList.add('active');
     if (view) view.classList.add('active');
     if (tab === 'programa' && typeof iniciarVistaPrograma === 'function') iniciarVistaPrograma();
 }

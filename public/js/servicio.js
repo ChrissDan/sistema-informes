@@ -165,7 +165,23 @@ function pintarHoras() {
         </article>`).join('') : vacio(false, 'No has anotado tiempo en este mes.');
 }
 
-// --- REVISITAS ---
+// --- REVISITAS Y ESTUDIOS (una pantalla con dos pestañas) ---
+const PESTANAS = { revisita: 'servicio.revisitas', estudio: 'servicio.estudios' };
+let pestanaPersonas = 'revisita';
+
+function mostrarPestanaPersonas(tipo = pestanaPersonas) {
+    const permitidas = Object.keys(PESTANAS).filter(t => visible(PESTANAS[t]));
+    pestanaPersonas = permitidas.includes(tipo) ? tipo : permitidas[0];
+    Object.keys(PESTANAS).forEach(t => {
+        const boton = document.getElementById(`tab-persona-${t}`);
+        boton.style.display = permitidas.includes(t) ? '' : 'none';
+        boton.classList.toggle('active', t === pestanaPersonas);
+        document.getElementById(`panel-persona-${t}`).style.display = t === pestanaPersonas ? '' : 'none';
+    });
+    if (pestanaPersonas === 'revisita') cargarRevisitas();
+    if (pestanaPersonas === 'estudio') cargarEstudios();
+}
+
 const fechaHoraCorta = (f) => f ? `${fechaCorta(f.slice(0, 10))} ${f.slice(11, 16)}` : '';
 
 async function cargarRevisitas() { if (await cargarLista('revisita')) pintarRevisitas(); }
@@ -194,7 +210,7 @@ const limpiarFiltrosRevisitas = () => { limpiarCampos('revNombre', 'revCalle', '
 async function convertirEnEstudio(id) {
     const ok = await Swal.fire({ title: '¿Pasar a Estudios?', text: 'Deja de estar en Revisitas; lo conversado queda como primera sesión.', icon: 'question', showCancelButton: true, confirmButtonText: 'Convertir', cancelButtonText: 'Cancelar' });
     if (!ok.isConfirmed) return;
-    try { await pedirJson(`${rutaDe('revisita', id)}/estudio`, { method: 'POST' }); Toast.fire({ icon: 'success', title: 'Ahora está en Estudios' }); cargarRevisitas(); }
+    try { await pedirJson(`${rutaDe('revisita', id)}/estudio`, { method: 'POST' }); Toast.fire({ icon: 'success', title: 'Ahora está en Estudios' }); mostrarPestanaPersonas('estudio'); }
     catch (error) { avisarError(error); }
 }
 

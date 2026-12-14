@@ -47,35 +47,49 @@
         <div class="sidebar-header"><i class="fa-solid fa-layer-group"></i> <span id="sidebarTitle">Gestión Cong.</span>
         </div>
         <ul class="nav-links">
-            <li data-mod="dashboard"><a onclick="showView('dashboard'); toggleSidebar(false)" class="active" id="nav-dashboard"><i
-                        class="fa-solid fa-chart-pie"></i> Dashboard</a></li>
-            <li data-mod="informes"><a onclick="showView('informes'); toggleSidebar(false)" id="nav-informes"><i
-                        class="fa-solid fa-file-lines"></i> Informes</a></li>
-            <li data-mod="reuniones"><a onclick="showView('reuniones'); toggleSidebar(false)" id="nav-reuniones"><i
-                        class="fa-solid fa-users-rectangle"></i> Reuniones</a></li>
-            <li data-mod="publicadores"><a onclick="showView('publicadores'); toggleSidebar(false)" id="nav-publicadores"><i
-                        class="fa-solid fa-users"></i> Publicadores</a></li>
-            <li data-mod="territorios"><a onclick="showView('territorios'); toggleSidebar(false)" id="nav-territorios"><i
-                        class="fa-solid fa-map-location-dot"></i> Territorios</a></li>
-            <li data-mod="reportes"><a onclick="showView('reportes'); toggleSidebar(false)" id="nav-reportes"><i
-                        class="fa-solid fa-print"></i> Reportes</a></li>
-            <li data-mod="usuarios"><a onclick="showView('usuarios'); toggleSidebar(false)" id="nav-usuarios"><i
-                        class="fa-solid fa-user-shield"></i> Usuarios</a></li>
-            <li data-mod="cierres"><a onclick="showView('cierres'); toggleSidebar(false)" id="nav-cierres"><i
-                        class="fa-solid fa-lock-open"></i> Gestión de Cierres</a></li>
-            <li data-mod="configuracion"><a onclick="showView('configuracion'); toggleSidebar(false)" id="nav-configuracion"><i
-                        class="fa-solid fa-gear"></i> Configuración</a></li>
-            <li data-mod="servicio" class="nav-seccion">Mi Servicio</li>
-            <li data-mod="miinforme"><a onclick="showView('miinforme'); toggleSidebar(false)" id="nav-miinforme"><i
-                        class="fa-solid fa-file-pen"></i> Mi informe</a></li>
-            <li data-mod="horas"><a onclick="showView('horas'); toggleSidebar(false)" id="nav-horas"><i
-                        class="fa-solid fa-stopwatch"></i> Horas</a></li>
-            <li data-mod="revisitas"><a onclick="showView('revisitas'); toggleSidebar(false)" id="nav-revisitas"><i
-                        class="fa-solid fa-comments"></i> Revisitas</a></li>
-            <li data-mod="estudios"><a onclick="showView('estudios'); toggleSidebar(false)" id="nav-estudios"><i
-                        class="fa-solid fa-book-open"></i> Estudios</a></li>
-            <li data-mod="noencasa"><a onclick="showView('noencasa'); toggleSidebar(false)" id="nav-noencasa"><i
-                        class="fa-solid fa-door-closed"></i> No en casa</a></li>
+            <li data-mod="dashboard"><a onclick="showView('dashboard'); toggleSidebar(false)" class="active" id="nav-dashboard"><i class="fa-solid fa-chart-pie"></i> Dashboard</a></li>
+            <li class="nav-grupo">
+                <button type="button" class="nav-seccion" aria-expanded="false" onclick="alternarSeccion(this)"><i class="fa-solid fa-user-pen"></i> <span>Mi Servicio</span> <i class="fa-solid fa-chevron-down nav-flecha"></i></button>
+                <ul>
+                    <li data-mod="miinforme"><a onclick="showView('miinforme'); toggleSidebar(false)" id="nav-miinforme"><i class="fa-solid fa-file-pen"></i> Mi informe</a></li>
+                    <li data-mod="horas"><a onclick="showView('horas'); toggleSidebar(false)" id="nav-horas"><i class="fa-solid fa-stopwatch"></i> Horas</a></li>
+                    <li data-mod="revisitas"><a onclick="showView('revisitas'); toggleSidebar(false)" id="nav-revisitas"><i class="fa-solid fa-comments"></i> Revisitas y estudios</a></li>
+                    <li data-mod="noencasa"><a onclick="showView('noencasa'); toggleSidebar(false)" id="nav-noencasa"><i class="fa-solid fa-door-closed"></i> No en casa</a></li>
+                </ul>
+            </li>
+            <li class="nav-grupo">
+                <button type="button" class="nav-seccion" aria-expanded="false" onclick="alternarSeccion(this)"><i class="fa-solid fa-people-roof"></i> <span>Congregación</span> <i class="fa-solid fa-chevron-down nav-flecha"></i></button>
+                <ul>
+                    <li data-mod="publicadores"><a onclick="showView('publicadores'); toggleSidebar(false)" id="nav-publicadores"><i class="fa-solid fa-users"></i> Publicadores</a></li>
+                    <li data-mod="reuniones"><a onclick="showView('reuniones'); toggleSidebar(false)" id="nav-reuniones"><i class="fa-solid fa-users-rectangle"></i> Reuniones</a></li>
+                </ul>
+            </li>
+            <li class="nav-grupo">
+                <button type="button" class="nav-seccion" aria-expanded="false" onclick="alternarSeccion(this)"><i class="fa-solid fa-file-lines"></i> <span>Informes</span> <i class="fa-solid fa-chevron-down nav-flecha"></i></button>
+                <ul>
+                    <li data-mod="informes"><a onclick="showView('informes'); toggleSidebar(false)" id="nav-informes"><i class="fa-solid fa-file-lines"></i> Informes</a></li>
+                    <li data-mod="reportes"><a onclick="showView('reportes'); toggleSidebar(false)" id="nav-reportes"><i class="fa-solid fa-print"></i> Reportes</a></li>
+                    <li data-mod="cierres"><a onclick="showView('cierres'); toggleSidebar(false)" id="nav-cierres"><i class="fa-solid fa-lock-open"></i> Cierre de mes</a></li>
+                </ul>
+            </li>
+            <li class="nav-grupo">
+                <button type="button" class="nav-seccion" aria-expanded="false" onclick="alternarSeccion(this)"><i class="fa-solid fa-map-location-dot"></i> <span>Predicación</span> <i class="fa-solid fa-chevron-down nav-flecha"></i></button>
+                <ul>
+                    <li data-mod="terr-resumen"><a onclick="showView('terr-resumen'); toggleSidebar(false)" id="nav-terr-resumen"><i class="fa-solid fa-map-location-dot"></i> Avance y bitácora</a></li>
+                    <li data-mod="terr-catalogo"><a onclick="showView('terr-catalogo'); toggleSidebar(false)" id="nav-terr-catalogo"><i class="fa-solid fa-layer-group"></i> Territorios</a></li>
+                    <li data-mod="terr-conductores"><a onclick="showView('terr-conductores'); toggleSidebar(false)" id="nav-terr-conductores"><i class="fa-solid fa-user-tie"></i> Conductores</a></li>
+                    <li data-mod="terr-turnos"><a onclick="showView('terr-turnos'); toggleSidebar(false)" id="nav-terr-turnos"><i class="fa-solid fa-clock"></i> Turnos</a></li>
+                    <li data-mod="terr-programa"><a onclick="showView('terr-programa'); toggleSidebar(false)" id="nav-terr-programa"><i class="fa-solid fa-calendar-check"></i> Programa</a></li>
+                </ul>
+            </li>
+            <li class="nav-grupo">
+                <button type="button" class="nav-seccion" aria-expanded="false" onclick="alternarSeccion(this)"><i class="fa-solid fa-gear"></i> <span>Configuración</span> <i class="fa-solid fa-chevron-down nav-flecha"></i></button>
+                <ul>
+                    <li data-mod="usuarios"><a onclick="showView('usuarios'); toggleSidebar(false)" id="nav-usuarios"><i class="fa-solid fa-user-shield"></i> Usuarios</a></li>
+                    <li data-mod="perfiles"><a onclick="showView('perfiles'); toggleSidebar(false)" id="nav-perfiles"><i class="fa-solid fa-id-badge"></i> Perfiles y permisos</a></li>
+                    <li data-mod="grupos"><a onclick="showView('grupos'); toggleSidebar(false)" id="nav-grupos"><i class="fa-solid fa-people-group"></i> Grupos</a></li>
+                </ul>
+            </li>
         </ul>
         <div class="user-panel">
             <div class="user-info">
@@ -548,26 +562,6 @@
 
             <!-- TERRITORIOS -->
             <div id="view-territorios" class="section-view">
-                <div class="terr-toolbar">
-                    <div class="terr-subtabs">
-                        <button type="button" class="terr-tab active" id="tab-terr-resumen" onclick="mostrarSubTabTerritorio('resumen')">
-                            <i class="fa-solid fa-map-location-dot"></i> Avance y Bitácora
-                        </button>
-                        <button type="button" class="terr-tab" id="tab-terr-catalogo" onclick="mostrarSubTabTerritorio('catalogo')">
-                            <i class="fa-solid fa-layer-group"></i> Territorios (<span id="countTerrCatalogo">0</span>)
-                        </button>
-                        <button type="button" class="terr-tab" id="tab-terr-conductores" onclick="mostrarSubTabTerritorio('conductores')">
-                            <i class="fa-solid fa-user-tie"></i> Conductores (<span id="countTerrConductores">0</span>)
-                        </button>
-                        <button type="button" class="terr-tab" id="tab-terr-turnos" onclick="mostrarSubTabTerritorio('turnos')">
-                            <i class="fa-solid fa-clock"></i> Turnos (<span id="countTerrTurnos">0</span>)
-                        </button>
-                        <button type="button" class="terr-tab" id="tab-terr-programa" onclick="mostrarSubTabTerritorio('programa')">
-                            <i class="fa-solid fa-calendar-check"></i> Programa
-                        </button>
-                    </div>
-                </div>
-
                 <!-- SUB-VISTA 1: AVANCE Y BITÁCORA -->
                 <div id="subview-terr-resumen" class="terr-subview active">
                     <div class="card">
@@ -686,7 +680,7 @@
                 <div id="subview-terr-catalogo" class="terr-subview">
                     <div class="card">
                         <div class="card-header-flex">
-                            <h3><i class="fa-solid fa-layer-group"></i> Catálogo de Territorios y Cantidad de Manzanas</h3>
+                            <h3><i class="fa-solid fa-layer-group"></i> Catálogo de Territorios y Cantidad de Manzanas <span>(<span id="countTerrCatalogo">0</span>)</span></h3>
                             <div class="terr-catalogo-acciones">
                                 <button type="button" class="btn-primary" data-perm="territorios.crear" onclick="abrirModal('territorio')">
                                     <i class="fa-solid fa-plus"></i> Nuevo Territorio
@@ -719,7 +713,7 @@
                 <div id="subview-terr-conductores" class="terr-subview">
                     <div class="card">
                         <div class="card-header-flex">
-                            <h3><i class="fa-solid fa-user-tie"></i> Conductores Autorizados</h3>
+                            <h3><i class="fa-solid fa-user-tie"></i> Conductores Autorizados <span>(<span id="countTerrConductores">0</span>)</span></h3>
                             <button type="button" class="btn-primary" data-perm="territorios.crear" onclick="abrirModal('conductor')">
                                 <i class="fa-solid fa-user-plus"></i> Registrar Conductor
                             </button>
@@ -924,7 +918,7 @@
                 <div id="subview-terr-turnos" class="terr-subview">
                     <div class="card">
                         <div class="card-header-flex">
-                            <h3><i class="fa-solid fa-clock"></i> Turnos de Predicación</h3>
+                            <h3><i class="fa-solid fa-clock"></i> Turnos de Predicación <span>(<span id="countTerrTurnos">0</span>)</span></h3>
                             <button type="button" class="btn-primary" data-perm="territorios.crear" onclick="abrirModal('turno')">
                                 <i class="fa-solid fa-plus"></i> Crear Turno
                             </button>
@@ -946,7 +940,7 @@
             </div>
 
             <!-- CONFIGURACIÓN (solo super administrador) -->
-            <div id="view-configuracion" class="section-view">
+            <div id="view-grupos" class="section-view">
                 <div class="card">
                     <div class="card-header-flex">
                         <h3><i class="fa-solid fa-people-group"></i> Grupos</h3>
@@ -970,7 +964,9 @@
                         </table>
                     </div>
                 </div>
+            </div>
 
+            <div id="view-perfiles" class="section-view">
                 <div class="card">
                     <div class="card-header-flex">
                         <h3><i class="fa-solid fa-id-badge"></i> Perfiles y permisos</h3>
@@ -1037,6 +1033,11 @@
 
             <div id="view-revisitas" class="section-view">
                 <div class="card srv-estrecho">
+                    <div class="terr-subtabs srv-pestanas">
+                        <button type="button" class="terr-tab" id="tab-persona-revisita" data-mod-pestana="revisitas" onclick="mostrarPestanaPersonas('revisita')"><i class="fa-solid fa-comments"></i> Revisitas</button>
+                        <button type="button" class="terr-tab" id="tab-persona-estudio" data-mod-pestana="estudios" onclick="mostrarPestanaPersonas('estudio')"><i class="fa-solid fa-book-open"></i> Estudios</button>
+                    </div>
+                    <div id="panel-persona-revisita">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.revisitas" onclick="nuevoRegistro('revisita', { fecha: hoyLocal() })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
                     <div class="form-grid srv-filtros">
@@ -1047,11 +1048,8 @@
                     </div>
                     <div class="srv-barra"><button type="button" class="btn-cancel" onclick="limpiarFiltrosRevisitas()">Limpiar filtros</button></div>
                     <div id="revisitasLista"></div>
-                </div>
-            </div>
-
-            <div id="view-estudios" class="section-view">
-                <div class="card srv-estrecho">
+                    </div>
+                    <div id="panel-persona-estudio" style="display:none">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.estudios" onclick="nuevoRegistro('estudio')"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
                     <div class="form-grid srv-filtros">
@@ -1060,13 +1058,14 @@
                     </div>
                     <p id="estudiosTotal" class="srv-total"></p>
                     <div id="estudiosLista"></div>
+                    </div>
                 </div>
             </div>
 
             <div id="view-noencasa" class="section-view">
                 <div class="card srv-estrecho">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estas direcciones</h3>
-                        <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="nuevoNoCasa()"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
+                        <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="nuevoRegistro('nocasa', { fecha: hoyLocal(), territorio: valorDe('noCasaTerritorio') })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
                     <div class="form-grid srv-filtros">
                         <div><label>Desde</label><input type="date" id="noCasaDesde" onchange="pintarNoCasa()"></div>
                         <div><label>Hasta</label><input type="date" id="noCasaHasta" onchange="pintarNoCasa()"></div>
@@ -1669,6 +1668,7 @@
     <script src="js/s13.js" defer></script>
     <script src="js/whatsapp-parser.js" defer></script>
     <script src="js/whatsapp-import.js" defer></script>
+    <script src="js/tablas.js" defer></script>
     <script src="js/vcal.js" defer></script>
     <script src="js/pwa.js" defer></script>
 </body>

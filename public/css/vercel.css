@@ -1712,7 +1712,13 @@ button[data-solo-ve], button.btn-add-new:disabled, button:disabled[title] { opac
 .switch input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }
 
 /* Mi Servicio */
-.nav-seccion { padding: 14px 16px 4px; font-size: 0.68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8f8f8f; }
+.nav-grupo > ul { display: none; list-style: none; margin: 0; padding: 0 0 0 10px; }
+.nav-grupo.abierta > ul { display: block; }
+.nav-seccion { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 11px 15px; background: transparent; border: none; box-shadow: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8f8f8f; }
+.nav-seccion:hover { background: rgba(127, 127, 127, 0.1); color: inherit; border: none; }
+.nav-seccion > i:first-child { width: 24px; text-align: center; font-size: 0.95rem; }
+.nav-flecha { margin-left: auto; font-size: 0.65rem; transition: transform .2s; }
+.nav-grupo.abierta .nav-flecha { transform: rotate(180deg); }
 .srv-estrecho { max-width: 760px; margin-left: auto; margin-right: auto; }
 #formMiInforme textarea, #formNoCasa textarea, #formRevisita textarea, #formSesion textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .srv-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
@@ -1739,3 +1745,54 @@ button[data-solo-ve], button.btn-add-new:disabled, button:disabled[title] { opac
 .srv-total { margin: 0 0 12px; font-size: 0.9rem; }
 .srv-pendiente { color: #b45309; font-weight: 700; }
 #sesionesLista .srv-item { margin-bottom: 8px; }
+.srv-pestanas { margin-bottom: 16px; }
+.srv-pestanas .terr-tab { flex: 1 1 0; justify-content: center; }
+/* Las opciones de dentro de una sección van sobre un fondo plomo, para distinguirlas de los títulos */
+.nav-grupo > ul { background: #f0f0f0; border-radius: 8px; padding: 4px; margin: 2px 0 4px 28px; }
+.nav-grupo > ul a, .nav-grupo > ul a i { color: #404040; }
+.nav-grupo > ul a:hover { background: #e2e2e2; color: #000; }
+.nav-grupo > ul a.active { background: #171717; color: #fff; }
+.nav-grupo > ul a.active i { color: #fff; }
+.nav-grupo.abierta > .nav-seccion { color: #000; }
+html[data-theme="dark"] .nav-grupo > ul { background: #1a1a1a; }
+html[data-theme="dark"] .nav-grupo > ul a, html[data-theme="dark"] .nav-grupo > ul a i { color: #c4c4c4; }
+html[data-theme="dark"] .nav-grupo > ul a:hover { background: #262626; color: #fff; }
+html[data-theme="dark"] .nav-grupo > ul a.active { background: #ededed; color: #000; }
+html[data-theme="dark"] .nav-grupo > ul a.active i { color: #000; }
+/* En oscuro, la regla general de botones no debe pintar los títulos de sección */
+html[data-theme="dark"] .nav-grupo > button.nav-seccion { background: transparent !important; border: none !important; color: #a1a1a1 !important; }
+html[data-theme="dark"] .nav-grupo > button.nav-seccion:hover { background: #1a1a1a !important; color: #ededed !important; }
+html[data-theme="dark"] .nav-grupo.abierta > button.nav-seccion { color: #fff !important; }
+
+/* ==========================================================================
+   CELULAR: cada fila de las tablas se ve como una tarjeta (ver js/tablas.js)
+   ========================================================================== */
+@media screen and (max-width: 768px) {
+    .table-container:has(.tabla-tarjetas) { border: none; background: transparent; overflow: visible; max-height: none; }
+    table.tabla-tarjetas, .tabla-tarjetas tbody { display: block; width: 100%; min-width: 0; }
+    .tabla-tarjetas thead { display: none; }
+    .tabla-tarjetas tbody tr { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
+    /* las celdas ocultas por permisos conservan su display:none */
+    .tabla-tarjetas tbody td:not([style*="display: none"]):not([style*="display:none"]) {
+        display: block !important; overflow: hidden;
+        width: auto; min-width: 0; max-width: none; padding: 5px 0; border: none; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+    .tabla-tarjetas tbody td::before { content: attr(data-label); float: left; margin-right: 12px; text-align: left; font-size: 0.7rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
+    .tabla-tarjetas tbody td.celda-titulo:not([style*="none"]) { display: flex !important; align-items: center; gap: 12px; order: -1; justify-content: flex-start; text-align: left; font-weight: 700; font-size: 0.95rem; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+    .tabla-tarjetas tbody td.celda-titulo::before, .tabla-tarjetas tbody td.celda-acciones::before, .tabla-tarjetas tbody td.celda-completa::before { content: none; }
+    .tabla-tarjetas tbody td.celda-acciones:not([style*="none"]) { display: flex !important; order: 2; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--border); }
+    .tabla-tarjetas tbody td .switch-container { float: right; }
+    .tabla-tarjetas tbody td.celda-acciones .btn-action { min-width: 40px; min-height: 40px; }
+    .tabla-tarjetas tbody td.celda-completa { text-align: center; }
+    .tabla-tarjetas tbody td.celda-vacia:not(.celda-titulo) { display: none !important; }
+
+    /* Encabezados con filtros (bitácora): quedan arriba, como un panel de dos columnas */
+    .tabla-tarjetas thead.con-filtros { display: block; margin-bottom: 14px; }
+    .tabla-tarjetas thead.con-filtros tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .tabla-tarjetas thead.con-filtros th:not(.th-filtro) { display: none !important; }
+    .tabla-tarjetas thead.con-filtros th.th-filtro { display: block; position: static; min-width: 0; width: auto; padding: 0; border: none; background: transparent; text-align: left; white-space: normal; }
+    .tabla-tarjetas thead.con-filtros select, .tabla-tarjetas thead.con-filtros input, .tabla-tarjetas thead.con-filtros .bit-date-filter-wrap { width: 100%; min-width: 0; }
+
+    /* Resumen de publicadores: los recuadros no se salen de su tarjeta */
+    .pub-total-card, .pub-breakdown-grid { min-width: 0; flex-basis: 100%; }
+    .pub-breakdown-grid { gap: 10px; }
+}
