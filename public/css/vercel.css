@@ -1890,3 +1890,59 @@ html[data-theme="dark"] .nc-mas:hover, html[data-theme="dark"] .nc-gps:hover { b
 .nc-reg-casas .srv-item { background: var(--bg-suave, transparent); }
 .nc-terminar { width: 100%; margin: 10px 0 0; min-height: 44px; }
 html[data-theme="dark"] .nc-reg-abrir, html[data-theme="dark"] .nc-reg-abrir:hover { background: transparent; border: none; color: #ededed; }
+
+/* ==========================================================================
+   El celular: aprovechar la pantalla en Mi Servicio
+   ========================================================================== */
+/* Los filtros se pliegan: en el teléfono llenaban la pantalla antes de llegar a la lista */
+.srv-filtros-btn { display: none; }
+.srv-limpiar { width: 100%; margin: 0 0 12px; min-height: 42px; }
+@media (min-width: 769px) {
+    .srv-limpiar { width: auto; }
+}
+@media (max-width: 768px) {
+    .srv-filtros-btn {
+        display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+        margin: 0 0 12px; padding: 0 14px; border-radius: 8px;
+        font-family: inherit; font-size: 0.88rem; font-weight: 600;
+    }
+    .srv-filtros-btn > span:first-child { flex: 1; text-align: left; }
+    .srv-filtros-flecha { font-size: 0.7rem; transition: transform .2s; }
+    .srv-filtros-btn.abierto .srv-filtros-flecha { transform: rotate(180deg); }
+    .srv-filtros-n { background: #171717; color: #fff; border-radius: 999px; padding: 2px 9px; font-size: 0.72rem; font-weight: 700; }
+    .srv-filtros-n:empty { display: none; }
+    .srv-filtros-caja { display: none; }
+    .srv-filtros-caja.abierto { display: block; }
+
+    /* Más ancho útil: el borde de la tarjeta se come 48 px de los 360 que tiene el teléfono */
+    .content-scroll { padding: 12px; }
+    .card { padding: 16px; }
+    .card-header-flex { padding-bottom: 12px; margin-bottom: 14px; }
+    .srv-privilegio { margin-bottom: 12px; padding: 8px 10px; gap: 10px; font-size: 0.85rem; }
+    .srv-priv-etiqueta { padding: 3px 12px; }
+
+    /* El mes no necesita toda la fila */
+    #view-horas .srv-filtros { grid-template-columns: minmax(0, 200px); }
+    #view-horas .srv-filtros input { min-height: 44px; }
+
+    .srv-filtros-caja .srv-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .srv-filtros-caja .srv-filtros > div { min-width: 0; }
+    .srv-filtros-caja .srv-filtros input, .srv-filtros-caja .srv-filtros select { min-height: 44px; }
+    .srv-filtros-caja .srv-filtros input[type="date"] { padding: 0 2px 0 8px; }
+    .srv-filtros-caja .srv-filtros input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+}
+html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
+
+/* Horas y minutos caben juntos: en una sola columna se perdía media pantalla */
+@media (max-width: 600px) {
+    #formHoras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #formHoras > .col-span-1 { grid-column: span 1; }
+}
+
+/* "No en casa": en el teléfono la fecha va sola y los dos desplegables debajo (antes salían cortados) */
+@media (max-width: 600px) {
+    .nc-cabecera { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nc-cabecera > div:first-child { grid-column: 1 / -1; }
+    #formNoCasa input[type="date"] { font-size: 16px; padding: 0 10px; }
+    #formNoCasa input[type="date"]::-webkit-calendar-picker-indicator { display: inline-block; }
+}

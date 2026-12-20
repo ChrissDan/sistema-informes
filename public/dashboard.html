@@ -1041,21 +1041,27 @@
                     <div id="panel-persona-revisita">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.revisitas" onclick="nuevoRegistro('revisita', { fecha: hoyLocal() })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
-                    <div class="form-grid srv-filtros">
-                        <div><label>Nombre</label><input id="revNombre" placeholder="Buscar nombre" oninput="pintarRevisitas()"></div>
-                        <div><label>Calle</label><input id="revCalle" placeholder="Buscar calle" oninput="pintarRevisitas()"></div>
-                        <div><label>Volver desde</label><input type="date" id="revDesde" onchange="pintarRevisitas()"></div>
-                        <div><label>Volver hasta</label><input type="date" id="revHasta" onchange="pintarRevisitas()"></div>
+                    <button type="button" class="btn-cancel srv-filtros-btn" onclick="alternarFiltros(this)" aria-expanded="false"><span><i class="fa-solid fa-sliders"></i> Filtros</span><span class="srv-filtros-n"></span><i class="fa-solid fa-chevron-down srv-filtros-flecha"></i></button>
+                    <div class="srv-filtros-caja">
+                        <div class="form-grid srv-filtros">
+                            <div><label>Nombre</label><input id="revNombre" placeholder="Buscar nombre" oninput="pintarRevisitas()"></div>
+                            <div><label>Calle</label><input id="revCalle" placeholder="Buscar calle" oninput="pintarRevisitas()"></div>
+                            <div><label>Volver desde</label><input type="date" id="revDesde" onchange="pintarRevisitas()"></div>
+                            <div><label>Volver hasta</label><input type="date" id="revHasta" onchange="pintarRevisitas()"></div>
+                        </div>
+                        <button type="button" class="btn-cancel srv-limpiar" onclick="limpiarFiltrosRevisitas()">Limpiar filtros</button>
                     </div>
-                    <div class="srv-barra"><button type="button" class="btn-cancel" onclick="limpiarFiltrosRevisitas()">Limpiar filtros</button></div>
                     <div id="revisitasLista"></div>
                     </div>
                     <div id="panel-persona-estudio" style="display:none">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.estudios" onclick="nuevoRegistro('estudio')"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
-                    <div class="form-grid srv-filtros">
-                        <div><label>Nombre</label><input id="estNombre" placeholder="Buscar nombre" oninput="pintarEstudios()"></div>
-                        <div><label>Estado</label><select id="estEstado" onchange="pintarEstudios()"><option value="">(Todos)</option><option value="ACTIVO">Activos</option><option value="SUSPENDIDO">Suspendidos</option></select></div>
+                    <button type="button" class="btn-cancel srv-filtros-btn" onclick="alternarFiltros(this)" aria-expanded="false"><span><i class="fa-solid fa-sliders"></i> Filtros</span><span class="srv-filtros-n"></span><i class="fa-solid fa-chevron-down srv-filtros-flecha"></i></button>
+                    <div class="srv-filtros-caja">
+                        <div class="form-grid srv-filtros">
+                            <div><label>Nombre</label><input id="estNombre" placeholder="Buscar nombre" oninput="pintarEstudios()"></div>
+                            <div><label>Estado</label><select id="estEstado" onchange="pintarEstudios()"><option value="">(Todos)</option><option value="ACTIVO">Activos</option><option value="SUSPENDIDO">Suspendidos</option></select></div>
+                        </div>
                     </div>
                     <p id="estudiosTotal" class="srv-total"></p>
                     <div id="estudiosLista"></div>
@@ -1067,15 +1073,18 @@
                 <div class="card srv-estrecho">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estas direcciones</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="abrirPanelNoCasa()"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
-                    <div class="form-grid srv-filtros">
-                        <div><label>Desde</label><input type="date" id="noCasaDesde" onchange="pintarNoCasa()"></div>
-                        <div><label>Hasta</label><input type="date" id="noCasaHasta" onchange="pintarNoCasa()"></div>
-                        <div><label>Territorio</label><select id="noCasaTerritorio" onchange="pintarNoCasa()"><option value="">(Todos)</option></select></div>
-                        <div><label>Calle</label><input id="noCasaCalle" placeholder="Buscar calle" oninput="pintarNoCasa()"></div>
+                    <button type="button" class="btn-cancel srv-filtros-btn" onclick="alternarFiltros(this)" aria-expanded="false"><span><i class="fa-solid fa-sliders"></i> Filtros</span><span class="srv-filtros-n"></span><i class="fa-solid fa-chevron-down srv-filtros-flecha"></i></button>
+                    <div class="srv-filtros-caja">
+                        <div class="form-grid srv-filtros">
+                            <div><label>Desde</label><input type="date" id="noCasaDesde" onchange="pintarNoCasa()"></div>
+                            <div><label>Hasta</label><input type="date" id="noCasaHasta" onchange="pintarNoCasa()"></div>
+                            <div><label>Territorio</label><select id="noCasaTerritorio" onchange="pintarNoCasa()"><option value="">(Todos)</option></select></div>
+                            <div><label>Calle</label><input id="noCasaCalle" placeholder="Buscar calle" oninput="pintarNoCasa()"></div>
+                        </div>
+                        <button type="button" class="btn-cancel srv-limpiar" onclick="limpiarFiltrosNoCasa()">Limpiar filtros</button>
                     </div>
                     <div class="srv-barra">
                         <label class="srv-todos"><input type="checkbox" id="noCasaTodos" onchange="marcarTodosNoCasa(this.checked)"> <span id="noCasaCuenta"></span></label>
-                        <button type="button" class="btn-cancel" onclick="limpiarFiltrosNoCasa()">Limpiar filtros</button>
                         <button type="button" class="btn-cancel" id="noCasaCopiar" onclick="copiarNoCasa()"><i class="fa-solid fa-copy"></i> Copiar</button>
                         <button type="button" class="btn-primary" id="noCasaWhatsapp" onclick="compartirNoCasa()"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
                     </div>

@@ -84,7 +84,28 @@ const cache = { nocasa: [], horas: [], revisita: [], estudio: [] };
 const rutaDe = (tipo, id) => `/api/servicio/${RUTA[tipo]}${id ? '/' + id : ''}`;
 const guardarRegistro = (tipo, id, datos) => enviarJson(rutaDe(tipo, id), id ? 'PUT' : 'POST', datos);
 const valorDe = (id) => document.getElementById(id).value;
-const limpiarCampos = (...ids) => ids.forEach(id => { document.getElementById(id).value = ''; });
+const limpiarCampos = (...ids) => { ids.forEach(id => { document.getElementById(id).value = ''; }); contarTodosLosFiltros(); };
+
+// --- FILTROS PLEGABLES ---
+// En el celular los filtros ocupaban toda la pantalla antes de la lista: ahora se abren con un botón
+function alternarFiltros(boton) {
+    const caja = boton.nextElementSibling;
+    const abierto = !caja.classList.contains('abierto');
+    caja.classList.toggle('abierto', abierto);
+    boton.classList.toggle('abierto', abierto);
+    boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+}
+
+// El botón avisa cuántos filtros están puestos, para no olvidarlos cuando están cerrados
+function contarFiltros(caja) {
+    const n = [...caja.querySelectorAll('.srv-filtros input, .srv-filtros select')].filter(c => c.value).length;
+    const marca = caja.previousElementSibling && caja.previousElementSibling.querySelector('.srv-filtros-n');
+    if (marca) marca.textContent = n || '';
+}
+const contarTodosLosFiltros = () => document.querySelectorAll('.srv-filtros-caja').forEach(contarFiltros);
+const anotarCambioFiltro = (e) => { const caja = e.target.closest && e.target.closest('.srv-filtros-caja'); if (caja) contarFiltros(caja); };
+document.addEventListener('input', anotarCambioFiltro);
+document.addEventListener('change', anotarCambioFiltro);
 const contiene = (texto, buscado) => !buscado || normalizarTexto(texto).includes(normalizarTexto(buscado));
 const vacio = (hayDatos, mensaje) => `<p class="srv-vacio">${hayDatos ? 'Ningún registro con esos filtros.' : mensaje}</p>`;
 const enlaceMaps = (url) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-location-dot"></i> Ver en Maps</a>` : '';
@@ -220,7 +241,7 @@ function pintarHoras() {
     const total = lista.reduce((suma, r) => suma + r.minutos, 0);
     const falta = metaHoras * 60 - total;
     document.getElementById('horasTotal').innerHTML = `<strong>${duracion(total)}</strong> en el mes` +
-        (metaHoras ? ` · meta ${metaHoras} h · ${falta > 0 ? 'faltan ' + duracion(falta) : 'cumplida'}` : '');
+        (metaHoras ? ` · ${falta > 0 ? 'faltan ' + duracion(falta) : 'meta cumplida'}` : '');   // la meta ya se ve arriba, en el recuadro del privilegio
     document.getElementById('horasLista').innerHTML = lista.length ? lista.map(r => `
         <article class="srv-item">
             <div class="srv-cuerpo"><div class="srv-lugar">${esc(fechaCorta(r.fecha))}</div>
@@ -404,7 +425,7 @@ function llenarManzanasNoCasa() {
     const numeros = [...new Set([...Array.from({ length: total }, (_, i) => String(i + 1)), grupoNoCasa.manzana].filter(Boolean))];
     const sel = document.getElementById('ncGrupoManzana');
     sel.disabled = !grupoNoCasa.territorio;
-    sel.innerHTML = `<option value="">${grupoNoCasa.territorio ? '—' : 'Elige el territorio'}</option>${numeros.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}`;
+    sel.innerHTML = `<option value="">${grupoNoCasa.territorio ? '—' : 'Elige territorio'}</option>${numeros.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}`;
     sel.value = grupoNoCasa.manzana;
 }
 
