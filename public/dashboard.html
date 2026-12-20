@@ -52,9 +52,9 @@
                 <button type="button" class="nav-seccion" aria-expanded="false" onclick="alternarSeccion(this)"><i class="fa-solid fa-user-pen"></i> <span>Mi Servicio</span> <i class="fa-solid fa-chevron-down nav-flecha"></i></button>
                 <ul>
                     <li data-mod="miinforme"><a onclick="showView('miinforme'); toggleSidebar(false)" id="nav-miinforme"><i class="fa-solid fa-file-pen"></i> Mi informe</a></li>
-                    <li data-mod="horas"><a onclick="showView('horas'); toggleSidebar(false)" id="nav-horas"><i class="fa-solid fa-stopwatch"></i> Horas</a></li>
-                    <li data-mod="revisitas"><a onclick="showView('revisitas'); toggleSidebar(false)" id="nav-revisitas"><i class="fa-solid fa-comments"></i> Revisitas y estudios</a></li>
-                    <li data-mod="noencasa"><a onclick="showView('noencasa'); toggleSidebar(false)" id="nav-noencasa"><i class="fa-solid fa-door-closed"></i> No en casa</a></li>
+                    <li data-mod="horas"><a onclick="showView('horas'); toggleSidebar(false)" id="nav-horas"><i class="fa-solid fa-stopwatch"></i> Mis horas</a></li>
+                    <li data-mod="revisitas"><a onclick="showView('revisitas'); toggleSidebar(false)" id="nav-revisitas"><i class="fa-solid fa-comments"></i> Mis revisitas y cursos</a></li>
+                    <li data-mod="noencasa"><a onclick="showView('noencasa'); toggleSidebar(false)" id="nav-noencasa"><i class="fa-solid fa-door-closed"></i> Mis no en casa</a></li>
                 </ul>
             </li>
             <li class="nav-grupo">
@@ -1023,6 +1023,7 @@
 
             <div id="view-horas" class="section-view">
                 <div class="card srv-estrecho">
+                    <div id="horasPrivilegio" class="srv-privilegio" style="display:none"></div>
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
                         <button type="button" class="btn-add-new" data-perm="servicio.horas" onclick="nuevoRegistro('horas', { fecha: hoyLocal() })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
                     <div class="form-grid srv-filtros"><div><label>Mes</label><input type="month" id="horasMes" onchange="pintarHoras()"></div></div>
@@ -1035,7 +1036,7 @@
                 <div class="card srv-estrecho">
                     <div class="terr-subtabs srv-pestanas">
                         <button type="button" class="terr-tab" id="tab-persona-revisita" data-mod-pestana="revisitas" onclick="mostrarPestanaPersonas('revisita')"><i class="fa-solid fa-comments"></i> Revisitas</button>
-                        <button type="button" class="terr-tab" id="tab-persona-estudio" data-mod-pestana="estudios" onclick="mostrarPestanaPersonas('estudio')"><i class="fa-solid fa-book-open"></i> Estudios</button>
+                        <button type="button" class="terr-tab" id="tab-persona-estudio" data-mod-pestana="estudios" onclick="mostrarPestanaPersonas('estudio')"><i class="fa-solid fa-book-open"></i> Cursos</button>
                     </div>
                     <div id="panel-persona-revisita">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estos datos</h3>
@@ -1065,7 +1066,7 @@
             <div id="view-noencasa" class="section-view">
                 <div class="card srv-estrecho">
                     <div class="card-header-flex"><h3><i class="fa-solid fa-lock"></i> Solo tú ves estas direcciones</h3>
-                        <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="nuevoRegistro('nocasa', { fecha: hoyLocal(), territorio: valorDe('noCasaTerritorio') })"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
+                        <button type="button" class="btn-add-new" data-perm="servicio.no_en_casa" onclick="abrirPanelNoCasa()"><i class="fa-solid fa-plus"></i> Nuevo</button></div>
                     <div class="form-grid srv-filtros">
                         <div><label>Desde</label><input type="date" id="noCasaDesde" onchange="pintarNoCasa()"></div>
                         <div><label>Hasta</label><input type="date" id="noCasaHasta" onchange="pintarNoCasa()"></div>
@@ -1099,12 +1100,17 @@
 
     <!-- FORMULARIOS OCULTOS -->
     <div id="formsContainer" style="display:none;">
-        <!-- FORMULARIOS: HORAS, REVISITAS Y ESTUDIOS -->
+        <!-- FORMULARIOS: HORAS, REVISITAS Y CURSOS -->
         <form id="formHoras" class="form-layout">
             <div class="col-span-2"><label>Fecha</label><input type="date" name="fecha" required></div>
             <div class="col-span-1"><label>Horas</label><input name="horas" type="number" min="0" max="24" inputmode="numeric" placeholder="0"></div>
             <div class="col-span-1"><label>Minutos</label><input name="mins" type="number" min="0" max="59" inputmode="numeric" placeholder="0"></div>
             <div class="col-span-2"><label>Nota <span class="label-hint">(Opcional)</span></label><input name="nota" maxlength="300"></div>
+            <div class="col-span-2" id="horasCursosBloque">
+                <label>Cursos <span class="label-hint">(Opcional)</span></label>
+                <div id="horasCursosFilas"></div>
+                <button type="button" class="btn-cancel" onclick="agregarFilaCurso()" style="margin-top:8px;"><i class="fa-solid fa-plus"></i> Agregar curso</button>
+            </div>
             <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.horas"><i class="fa-solid fa-floppy-disk"></i> Guardar</button></div>
         </form>
 
@@ -1146,23 +1152,20 @@
             <div class="col-span-2" id="sesionesLista"></div>
         </form>
 
-        <!-- FORMULARIO: NO EN CASA -->
-        <form id="formNoCasa" class="form-layout">
-            <div class="col-span-1"><label>Fecha</label><input type="date" name="fecha" required></div>
-            <div class="col-span-1"><label>Territorio</label><select name="territorio" id="noCasaFormTerritorio"><option value="">(Sin territorio)</option></select></div>
-            <div class="col-span-1"><label>Manzana</label><input name="manzana" maxlength="20"></div>
-            <div class="col-span-1"><label>Calle</label><input name="calle" maxlength="120"></div>
-            <div class="col-span-1"><label>Número de casa</label><input name="numero_casa" maxlength="20"></div>
-            <div class="col-span-1"><label>Número de medidor</label><input name="numero_medidor" maxlength="30"></div>
-            <div class="col-span-2"><label>Ubicación en Maps</label>
-                <input name="ubicacion" type="url" maxlength="300" placeholder="Pega el enlace o usa tu ubicación">
-                <button type="button" class="btn-cancel" onclick="usarMiUbicacion(this)" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación</button></div>
-            <div class="col-span-2"><label>Descripción</label><textarea name="descripcion" rows="2" maxlength="500"></textarea></div>
-            <div class="col-span-1"><label>1ª visita</label><input type="date" name="visita1"></div>
-            <div class="col-span-1"><label>2ª visita</label><input type="date" name="visita2"></div>
-            <div class="col-span-1"><label>3ª visita</label><input type="date" name="visita3"></div>
-            <div class="col-span-2"><button type="submit" class="btn-primary" data-perm="servicio.no_en_casa"><i class="fa-solid fa-floppy-disk"></i> Guardar</button></div>
-        </form>
+        <!-- NO EN CASA: se anota por lugar (fecha, territorio y manzana) y dentro por calle.
+             Cada casa se guarda al momento, así que se puede cerrar y seguir después. -->
+        <div id="formNoCasa" class="nc-panel">
+            <div class="nc-cabecera">
+                <div><label for="ncGrupoFecha">Fecha</label><input type="date" id="ncGrupoFecha" onchange="cambiarLugarNoCasa(false)"></div>
+                <div><label for="ncGrupoTerritorio">Territorio</label><select id="ncGrupoTerritorio" onchange="cambiarLugarNoCasa(true)"><option value="">—</option></select></div>
+                <div><label for="ncGrupoManzana">Manzana</label><select id="ncGrupoManzana" onchange="cambiarLugarNoCasa(false)"><option value="">—</option></select></div>
+            </div>
+            <p class="nc-resumen" id="ncResumen"></p>
+            <div id="ncCalles"></div>
+            <button type="button" class="btn-cancel nc-agregar-calle" data-perm="servicio.no_en_casa" onclick="agregarCalleNoCasa()"><i class="fa-solid fa-plus"></i> Agregar calle</button>
+            <div id="ncTerminar"></div>
+            <p class="nc-aviso"><i class="fa-solid fa-circle-check"></i> Cada dirección se guarda al anotarla: puedes cerrar y seguir después.</p>
+        </div>
 
         <!-- FORMULARIO: INFORME MENSUAL -->
         <form id="formInforme" class="form-layout">

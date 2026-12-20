@@ -86,7 +86,7 @@ router.post('/api/servicio/informe', async (req, res) => {
     }
 });
 
-// --- REGISTROS PRIVADOS (no en casa, horas, revisitas y estudios) ---
+// --- REGISTROS PRIVADOS (no en casa, horas, revisitas y cursos) ---
 // Todos funcionan igual: cada consulta filtra por el usuario de la sesión.
 const texto = (max) => ({ tipo: 'texto', max });
 const FECHA = { tipo: 'fecha' };
@@ -97,14 +97,27 @@ const fechaValida = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.p
 
 const TIPOS = {
     'no-en-casa': {
-        tabla: 'no_en_casa', orden: 'fecha DESC, id DESC',
+        tabla: 'no_en_casa', orden: 'fecha DESC, id DESC', extra: 'terminado',
         campos: { fecha: FECHA, territorio: texto(20), manzana: texto(20), calle: texto(120), numero_casa: texto(20), numero_medidor: texto(30), ubicacion: texto(300), descripcion: texto(500), visita1: FECHA, visita2: FECHA, visita3: FECHA },
-        revisar: (d) => !d.fecha ? 'La fecha es obligatoria.' : (!d.calle && !d.numero_medidor && !d.ubicacion ? 'Anota la calle, el número de medidor o la ubicación.' : null)
+        revisar: (d) => !d.fecha ? 'La fecha es obligatoria.' : (!d.calle && !d.numero_medidor && !d.ubicacion ? 'Anota la calle, el número de medidor o la ubicación.' : null),
+        // Una dirección nueva sigue el estado de su registro: si ya estaba terminado, entra como terminada
+        completar: async (d, usuarioId) => { d.terminado = await registroTerminado(usuarioId, d); return null; }
     },
     horas: {
         tabla: 'horas_servicio', orden: 'fecha DESC, id DESC',
-        campos: { fecha: FECHA, minutos: { tipo: 'entero', min: 1, max: 1440 }, nota: texto(300) },
-        revisar: (d) => !d.fecha ? 'La fecha es obligatoria.' : null
+        campos: { fecha: FECHA, minutos: { tipo: 'entero', min: 1, max: 1440 }, nota: texto(300), cursos: { tipo: 'lista' } },
+        revisar: (d) => !d.fecha ? 'La fecha es obligatoria.' : null,
+        // Los cursos se guardan con su nombre, para que el historial no cambie si luego se borra el curso
+        completar: async (d, usuarioId) => {
+            const ids = d.cursos.map(c => c.estudio_id);
+            if (new Set(ids).size !== ids.length) return 'Un curso solo puede estar una vez en el mismo registro.';
+            if (!ids.length) { d.cursos = null; return null; }
+            const [filas] = await pool.query('SELECT id, nombre FROM estudios WHERE usuario_id = ? AND id IN (?)', [usuarioId, ids]);
+            if (filas.length !== ids.length) return 'Uno de los cursos ya no existe.';
+            d.cursos = JSON.stringify(d.cursos.map(c => ({ estudio_id: c.estudio_id, nombre: filas.find(f => f.id === c.estudio_id).nombre, avance: c.avance })));
+            return null;
+        },
+        salida: (fila) => { let lista = []; try { lista = JSON.parse(fila.cursos) || []; } catch (e) { /* sin cursos */ } return { ...fila, cursos: lista }; }
     },
     revisitas: {
         tabla: 'revisitas', orden: 'proxima IS NULL, proxima ASC, fecha DESC, id DESC',
@@ -121,6 +134,18 @@ const TIPOS = {
 function validar({ campos, revisar }, body) {
     const d = {};
     for (const [campo, regla] of Object.entries(campos)) {
+        if (regla.tipo === 'lista') {
+            const crudo = body && Array.isArray(body[campo]) ? body[campo] : [];
+            if (crudo.length > 20) return { error: 'Son demasiados cursos en un mismo registro.' };
+            d[campo] = [];
+            for (const x of crudo) {
+                const id = Number(x && x.estudio_id), avance = String((x && x.avance) ?? '').trim();
+                if (!Number.isInteger(id) || id <= 0) return { error: 'Elige el curso en cada fila.' };
+                if (avance.length > 100) return { error: 'El avance es demasiado largo (máximo 100 letras).' };
+                d[campo].push({ estudio_id: id, avance });
+            }
+            continue;
+        }
         const v = String((body && body[campo]) ?? '').trim();
         const etiqueta = campo.replace('_', ' ');
         if (regla.tipo === 'texto') { if (v.length > regla.max) return { error: `El campo ${etiqueta} es demasiado largo.` }; d[campo] = v; }
@@ -139,6 +164,14 @@ function validar({ campos, revisar }, body) {
     return error ? { error } : { datos: d };
 }
 
+// Un registro de "no en casa" son todas las direcciones del mismo día, territorio y manzana
+const LUGAR = 'usuario_id = ? AND fecha = ? AND territorio = ? AND manzana = ?';
+const datosLugar = (usuarioId, d) => [usuarioId, d.fecha, String(d.territorio ?? ''), String(d.manzana ?? '')];
+async function registroTerminado(usuarioId, d) {
+    const [[g]] = await pool.query(`SELECT MIN(terminado) AS t FROM no_en_casa WHERE ${LUGAR}`, datosLugar(usuarioId, d));
+    return Number(g && g.t) === 1 ? 1 : 0;
+}
+
 const columnasDe = (campos) => Object.entries(campos).map(([c, r]) =>
     r.tipo === 'fecha' ? `DATE_FORMAT(${c}, '%Y-%m-%d') AS ${c}` : (r.tipo === 'fechaHora' ? `DATE_FORMAT(${c}, '%Y-%m-%dT%H:%i') AS ${c}` : c)).join(', ');
 
@@ -155,20 +188,21 @@ for (const [ruta, tipo] of Object.entries(TIPOS)) {
     router.get(base, async (req, res) => {
         try {
             // Se ordena por las columnas de la tabla (no por el texto ya formateado)
-            const [rows] = await pool.query(`SELECT id, ${columnasDe(campos)} FROM ${tabla} t WHERE usuario_id = ? ORDER BY ${orden.replace(/\b(fecha|proxima|estado|nombre|id)\b/g, 't.$1')}`, [req.user.id]);
-            res.json(rows);
+            const [rows] = await pool.query(`SELECT id, ${columnasDe(campos)}${tipo.extra ? ', ' + tipo.extra : ''} FROM ${tabla} t WHERE usuario_id = ? ORDER BY ${orden.replace(/\b(fecha|proxima|estado|nombre|id)\b/g, 't.$1')}`, [req.user.id]);
+            res.json(tipo.salida ? rows.map(tipo.salida) : rows);
         } catch (error) { falla(res, error); }
     });
 
     router.post(base, async (req, res) => {
         const v = validar(tipo, req.body); if (v.error) return rechaza(res, v.error);
-        try { await insertar(pool, tabla, req.user.id, v.datos); res.json({ ok: true }); }
+        try { const aviso = tipo.completar && await tipo.completar(v.datos, req.user.id); if (aviso) return rechaza(res, aviso); await insertar(pool, tabla, req.user.id, v.datos); res.json({ ok: true }); }
         catch (error) { falla(res, error); }
     });
 
     router.put(`${base}/:id`, async (req, res) => {
         const v = validar(tipo, req.body); if (v.error) return rechaza(res, v.error);
         try {
+            const aviso = tipo.completar && await tipo.completar(v.datos, req.user.id); if (aviso) return rechaza(res, aviso);
             const [r] = await pool.query(`UPDATE ${tabla} SET ${Object.keys(v.datos).map(c => `${c} = ?`).join(', ')} WHERE id = ? AND usuario_id = ?`,
                 [...Object.values(v.datos), req.params.id, req.user.id]);
             if (!r.affectedRows) return rechaza(res, NO_EXISTE, 404);
@@ -186,20 +220,32 @@ for (const [ruta, tipo] of Object.entries(TIPOS)) {
     });
 }
 
-// Solo número y nombre de los territorios, para elegirlos en "No en casa"
+// Da por terminado un registro completo (o lo reabre para seguir agregando)
+router.post('/api/servicio/no-en-casa/terminar', async (req, res) => {
+    const d = req.body || {};
+    if (!fechaValida(String(d.fecha || ''))) return rechaza(res, 'La fecha no es válida.');
+    try {
+        const [r] = await pool.query(`UPDATE no_en_casa SET terminado = ? WHERE ${LUGAR}`, [d.terminado ? 1 : 0, ...datosLugar(req.user.id, d)]);
+        if (!r.affectedRows) return rechaza(res, 'Ese registro ya no existe.', 404);
+        res.json({ ok: true });
+    } catch (error) { falla(res, error); }
+});
+
+// Número, nombre y cuántas manzanas tiene cada territorio, para elegirlos en "No en casa"
 router.get('/api/servicio/territorios', async (req, res) => {
     try {
-        const [rows] = await pool.query('SELECT numero, nombre FROM territorios WHERE activo = 1 ORDER BY CAST(numero AS UNSIGNED) ASC, numero ASC');
+        const [rows] = await pool.query('SELECT numero, nombre, cantidad_manzanas FROM territorios WHERE activo = 1 ORDER BY CAST(numero AS UNSIGNED) ASC, numero ASC');
         res.json(rows);
     } catch (error) { falla(res, error); }
 });
 
-// Meta mensual que se muestra en Horas (solo orientativa)
+// Privilegio y meta mensual que se muestran en Horas (solo orientativos)
+const META_EN_HORAS = { 'REG': 50 };   // los auxiliares siguen la meta del informe (metaHorasPriv)
 router.get('/api/servicio/meta', async (req, res) => {
     try {
         const pub = await miPublicador(req.user.id);
         const privilegio = String((pub && pub.priv3) || '').trim().toUpperCase();
-        res.json({ ok: true, meta: privilegio === 'REG' ? 50 : metaHorasPriv(privilegio) });
+        res.json({ ok: true, privilegio, meta: META_EN_HORAS[privilegio] ?? metaHorasPriv(privilegio) });
     } catch (error) { falla(res, error); }
 });
 

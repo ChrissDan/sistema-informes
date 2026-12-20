@@ -1748,13 +1748,14 @@ button[data-solo-ve], button.btn-add-new:disabled, button:disabled[title] { opac
 .srv-pestanas { margin-bottom: 16px; }
 .srv-pestanas .terr-tab { flex: 1 1 0; justify-content: center; }
 /* Las opciones de dentro de una sección van sobre un fondo plomo, para distinguirlas de los títulos */
-.nav-grupo > ul { background: #f0f0f0; border-radius: 8px; padding: 4px; margin: 2px 0 4px 28px; }
+.nav-grupo > ul { background: transparent; padding: 2px 0; margin: 2px 0 4px 20px; }
+.nav-grupo > ul a { white-space: nowrap; padding-right: 8px; }
 .nav-grupo > ul a, .nav-grupo > ul a i { color: #404040; }
 .nav-grupo > ul a:hover { background: #e2e2e2; color: #000; }
 .nav-grupo > ul a.active { background: #171717; color: #fff; }
 .nav-grupo > ul a.active i { color: #fff; }
 .nav-grupo.abierta > .nav-seccion { color: #000; }
-html[data-theme="dark"] .nav-grupo > ul { background: #1a1a1a; }
+html[data-theme="dark"] .nav-grupo > ul { background: transparent; }
 html[data-theme="dark"] .nav-grupo > ul a, html[data-theme="dark"] .nav-grupo > ul a i { color: #c4c4c4; }
 html[data-theme="dark"] .nav-grupo > ul a:hover { background: #262626; color: #fff; }
 html[data-theme="dark"] .nav-grupo > ul a.active { background: #ededed; color: #000; }
@@ -1796,3 +1797,96 @@ html[data-theme="dark"] .nav-grupo.abierta > button.nav-seccion { color: #fff !i
     .pub-total-card, .pub-breakdown-grid { min-width: 0; flex-basis: 100%; }
     .pub-breakdown-grid { gap: 10px; }
 }
+
+/* Mis horas: privilegio y meta, y filas de cursos del formulario de tiempo */
+.srv-privilegio { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; }
+.srv-priv-etiqueta { background: #171717; color: #fff; border-radius: 999px; padding: 4px 14px; font-weight: 700; letter-spacing: .04em; }
+html[data-theme="dark"] .srv-priv-etiqueta { background: #ededed; color: #000; }
+.srv-curso-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.srv-curso-fila.bloqueada select, .srv-curso-fila.bloqueada input { opacity: .75; }
+#horasCursosBloque[data-sin-cursos="1"]::after { content: "Aún no tienes cursos: anótalos en Mis revisitas y cursos."; display: block; margin-top: 6px; font-size: 0.78rem; color: var(--text-muted); }
+@media (max-width: 520px) {
+    .srv-curso-fila { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .srv-curso-fila .srv-curso-sel { grid-column: 1 / -1; }
+}
+
+
+/* Mi Servicio en el celular: letra de 16 px (el teléfono no hace zoom al escribir), botones fáciles de tocar y filtros en dos columnas */
+@media (max-width: 768px) {
+    .srv-estrecho input:not([type="checkbox"]), .srv-estrecho select, .srv-estrecho textarea,
+    #formNoCasa input, #formNoCasa select, #formNoCasa textarea, #formHoras input, #formHoras select, #formHoras textarea,
+    #formRevisita input, #formRevisita textarea, #formEstudio input, #formEstudio select, #formEstudio textarea, #formSesion input, #formSesion textarea,
+    #formMiInforme input:not([type="radio"]), #formMiInforme textarea { font-size: 16px; }
+    .srv-estrecho .btn-add-new, .srv-estrecho .btn-primary, .srv-estrecho .btn-cancel,
+    #formNoCasa .btn-primary, #formHoras .btn-primary, #formHoras .btn-cancel, #formRevisita .btn-primary, #formRevisita .btn-cancel,
+    #formEstudio .btn-primary, #formEstudio .btn-cancel, #formSesion .btn-primary { min-height: 44px; }
+    #formNoCasa input[type="date"] { font-size: 13px; padding: 0 2px 0 8px; }   /* la fecha abre su selector: no hace zoom */
+    #formNoCasa input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+    .srv-chip { min-height: 36px; padding: 8px 14px; font-size: 0.8rem; }
+    .srv-acciones .btn-action, .srv-curso-fila .btn-action { min-width: 40px; min-height: 40px; }
+    .srv-check { width: 24px; height: 24px; }
+    #view-noencasa .srv-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #view-noencasa .srv-filtros > div { min-width: 0; }
+    #view-noencasa .srv-filtros input, #view-noencasa .srv-filtros select { min-height: 44px; }
+    #view-noencasa .srv-filtros input[type="date"] { padding: 0 2px 0 8px; }
+    #view-noencasa .srv-filtros input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+}
+
+/* "No en casa": panel para anotar un lugar (fecha, territorio y manzana) con sus calles y casas */
+.nc-cabecera { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.nc-cabecera > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nc-panel label { font-size: 0.78rem; font-weight: 600; color: #27272a; }
+.nc-panel input, .nc-panel select, .nc-panel textarea { width: 100%; min-width: 0; margin: 0; }
+.nc-resumen { margin: 0 0 12px; font-size: 0.82rem; color: var(--text-muted); }
+.nc-aviso { margin: 10px 0 0; font-size: 0.78rem; color: var(--text-muted); text-align: center; }
+.nc-calle { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
+.nc-calle-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.nc-calle-cab .nc-calle-nombre { flex: 1; min-width: 0; font-weight: 600; }
+.nc-casa { display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid var(--border); padding: 10px 0; }
+.nc-casas > .nc-casa:first-child { border-top: none; padding-top: 2px; }
+.nc-casa-datos { flex: 1; min-width: 0; font-size: 0.86rem; overflow-wrap: anywhere; }
+.nc-casa .srv-acciones { flex-direction: row; align-items: flex-start; }
+.nc-casa-titulo { font-weight: 700; }
+.nc-mas { width: 100%; min-height: 42px; border: 1px dashed var(--border-strong); background: transparent; color: inherit; border-radius: 8px; padding: 8px; font-size: 0.82rem; cursor: pointer; box-shadow: none; }
+.nc-mas:hover { border-color: #171717; }
+.nc-agregar-calle { width: 100%; min-height: 44px; margin: 0; }
+.nc-casa-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--border); padding: 10px 0; }
+.nc-casas > .nc-casa-form:first-child { border-top: none; padding-top: 0; }
+.nc-casa-form > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nc-casa-form > .nc-f2 { grid-column: 1 / -1; }
+.nc-ubi-fila { display: flex; align-items: center; gap: 6px; }
+.nc-gps { background: transparent; border: none; box-shadow: none; color: inherit; font-size: 1.25rem; min-width: 40px; min-height: 40px; padding: 0; cursor: pointer; }
+.nc-gps:hover { background: transparent; color: #000; }
+.nc-casa-form > .nc-visitas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nc-visita { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nc-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.nc-check input[type="checkbox"] { width: 20px; height: 20px; min-width: 20px; margin: 0; accent-color: #171717; }
+.nc-fecha { font-size: 0.78rem; font-weight: 600; min-height: 1.1em; color: var(--text-muted); }
+.nc-casa-form > .nc-form-botones { display: flex; flex-direction: row; gap: 8px; }
+.nc-form-botones button { flex: 1; margin: 0; min-height: 44px; }
+html[data-theme="dark"] .nc-panel label { color: #ededed; }
+html[data-theme="dark"] .nc-check input[type="checkbox"] { accent-color: #ededed; }
+html[data-theme="dark"] .nc-mas, html[data-theme="dark"] .nc-gps { background: transparent; color: #ededed; }
+html[data-theme="dark"] .nc-mas { border: 1px dashed #555; }
+html[data-theme="dark"] .nc-mas:hover, html[data-theme="dark"] .nc-gps:hover { background: transparent; border-color: #ededed; color: #fff; }
+@media (max-width: 420px) {
+    .nc-check { font-size: 0.72rem; gap: 4px; }
+    .nc-check input[type="checkbox"] { width: 18px; height: 18px; min-width: 18px; }
+    .nc-casa-form > .nc-visitas { gap: 4px; }
+}
+
+/* "No en casa": la lista agrupada por registro (día, territorio y manzana) */
+.nc-registro { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.nc-reg-cab { display: flex; align-items: flex-start; gap: 10px; }
+.nc-reg-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: transparent; border: none; box-shadow: none; color: inherit; padding: 0; text-align: left; cursor: pointer; }
+.nc-reg-abrir:hover { background: transparent; color: inherit; }
+.nc-reg-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+.nc-reg-titulo { font-size: 0.95rem; font-weight: 700; }
+.nc-reg-flecha { color: var(--text-muted); }
+.nc-reg-botones { display: flex; gap: 8px; margin-top: 10px; }
+.nc-reg-botones button { flex: 1; margin: 0; min-height: 42px; font-size: 0.78rem; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.nc-reg-casas { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.nc-reg-calle { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); margin: 6px 0 8px; }
+.nc-reg-casas .srv-item { background: var(--bg-suave, transparent); }
+.nc-terminar { width: 100%; margin: 10px 0 0; min-height: 44px; }
+html[data-theme="dark"] .nc-reg-abrir, html[data-theme="dark"] .nc-reg-abrir:hover { background: transparent; border: none; color: #ededed; }

@@ -1,4 +1,4 @@
-// Mi Servicio: mi informe del mes y mis horas, revisitas, estudios y "no en casa" (privados: solo los ve quien los anota)
+// Mi Servicio: mi informe del mes y mis horas, revisitas, cursos y "no en casa" (privados: solo los ve quien los anota)
 // (script clásico: comparte el ámbito global con el resto de archivos; el orden de carga está en dashboard.html)
 const pedirJson = async (url, opts) => {
     const res = await fetch(url, opts);
@@ -38,13 +38,13 @@ async function cargarMiInforme() {
     }
     document.getElementById('miHorasWrap').dataset.conHoras = conHoras ? '1' : '';
     document.getElementById('miMeta').textContent = meta ? `(meta: ${meta})` : '';
-    // Lo anotado en Horas y en Estudios se propone; la persona lo revisa antes de enviar
+    // Lo anotado en Horas y en Cursos se propone; la persona lo revisa antes de enviar
     const horasSugeridas = Math.floor(miInforme.sugerido.minutos / 60), { cursos } = miInforme.sugerido;
     if (!informe && !cerrado) {
         if (cursos) f.cursos.value = cursos;
         if (horasSugeridas) { f.horas.value = horasSugeridas; f.predico.value = 'SI'; }
     }
-    const partes = [conHoras && horasSugeridas && `${horasSugeridas} horas en Horas`, cursos && `${cursos} estudios activos`].filter(Boolean);
+    const partes = [conHoras && horasSugeridas && `${horasSugeridas} horas en Horas`, cursos && `${cursos} ${cursos === 1 ? 'curso activo' : 'cursos activos'}`].filter(Boolean);
     document.getElementById('miSugerido').textContent = partes.length && !cerrado ? `Tienes anotado: ${partes.join(' y ')}.` : '';
     alCambiarParticipacion();
     f.querySelectorAll('input, textarea').forEach(el => { el.disabled = cerrado || !permitido('servicio.informe'); });
@@ -78,7 +78,7 @@ document.getElementById('formMiInforme').addEventListener('submit', async (e) =>
 // --- COMÚN A LOS REGISTROS PRIVADOS ---
 const RUTA = { nocasa: 'no-en-casa', horas: 'horas', revisita: 'revisitas', estudio: 'estudios' };
 const PERMISO = { nocasa: 'servicio.no_en_casa', horas: 'servicio.horas', revisita: 'servicio.revisitas', estudio: 'servicio.estudios' };
-const FORMULARIO = { nocasa: 'formNoCasa', horas: 'formHoras', revisita: 'formRevisita', estudio: 'formEstudio' };
+const FORMULARIO = { horas: 'formHoras', revisita: 'formRevisita', estudio: 'formEstudio' };   // "No en casa" tiene su propio panel
 const RECARGAR = { nocasa: () => cargarNoCasa(), horas: () => cargarHoras(), revisita: () => cargarRevisitas(), estudio: () => cargarEstudios() };
 const cache = { nocasa: [], horas: [], revisita: [], estudio: [] };
 const rutaDe = (tipo, id) => `/api/servicio/${RUTA[tipo]}${id ? '/' + id : ''}`;
@@ -100,17 +100,19 @@ function nuevoRegistro(tipo, iniciales = {}) {
     f.reset();
     f.dataset.id = '';
     Object.entries(iniciales).forEach(([campo, v]) => { f.elements[campo].value = v; });
+    if (tipo === 'horas') pintarFilasCurso([], false);
     abrirModal(tipo);
 }
 
 function editarRegistro(tipo, id) {
+    if (tipo === 'nocasa') return abrirPanelNoCasa(id);
     const r = cache[tipo].find(x => x.id === id);
     if (!r) return;
     const f = document.getElementById(FORMULARIO[tipo]);
     f.reset();
     f.dataset.id = id;
     Object.keys(r).forEach(campo => { if (f.elements[campo]) f.elements[campo].value = r[campo] || ''; });
-    if (tipo === 'horas') { f.elements.horas.value = Math.floor(r.minutos / 60); f.elements.mins.value = r.minutos % 60; }
+    if (tipo === 'horas') { f.elements.horas.value = Math.floor(r.minutos / 60); f.elements.mins.value = r.minutos % 60; pintarFilasCurso(r.cursos || [], true); }
     abrirModal(tipo, id);
 }
 
@@ -124,7 +126,10 @@ async function eliminarRegistro(tipo, id) {
 Object.entries(FORMULARIO).forEach(([tipo, formId]) => document.getElementById(formId).addEventListener('submit', async (e) => {
     e.preventDefault();
     const datos = Object.fromEntries(new FormData(e.target));
-    if (tipo === 'horas') datos.minutos = Number(datos.horas || 0) * 60 + Number(datos.mins || 0);
+    if (tipo === 'horas') {
+        datos.minutos = Number(datos.horas || 0) * 60 + Number(datos.mins || 0);
+        try { datos.cursos = cursosDelFormulario(); } catch (error) { Swal.fire('Falta un dato', error.message, 'warning'); return; }
+    }
     try {
         await guardarRegistro(tipo, e.target.dataset.id, datos);
         Toast.fire({ icon: 'success', title: 'Guardado' });
@@ -145,8 +150,68 @@ let metaHoras = 0;
 async function cargarHoras() {
     if (!valorDe('horasMes')) document.getElementById('horasMes').value = hoyLocal().slice(0, 7);
     if (!await cargarLista('horas')) return;
-    try { metaHoras = (await pedirJson('/api/servicio/meta')).meta; } catch (e) { metaHoras = 0; }
+    try { cache.estudio = await pedirJson(rutaDe('estudio')); } catch (e) { /* sin cursos que elegir */ }
+    let privilegio = '';
+    try { ({ meta: metaHoras, privilegio } = await pedirJson('/api/servicio/meta')); } catch (e) { metaHoras = 0; }
+    const caja = document.getElementById('horasPrivilegio');
+    caja.style.display = privilegio ? '' : 'none';
+    caja.innerHTML = privilegio ? `<span class="srv-priv-etiqueta">${esc(privilegio)}</span><span>${metaHoras ? `Meta de horas: <b>${metaHoras} hrs</b>` : 'Sin meta de horas'}</span>` : '';
     pintarHoras();
+}
+
+// Cursos de un registro de tiempo: cada fila lleva el curso (de Mis cursos) y su avance
+const iconoFila = () => '<i class="fa-solid fa-pen-to-square"></i>';
+
+function filaCurso(curso, bloqueada) {
+    const activos = cache.estudio.filter(e => e.estado === 'ACTIVO' || (curso && e.id === curso.estudio_id));
+    const opciones = [...activos.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`)];
+    // un curso que ya no existe se muestra con el nombre con el que se guardó
+    if (curso && !cache.estudio.some(e => e.id === curso.estudio_id)) opciones.push(`<option value="${curso.estudio_id}">${esc(curso.nombre)} (eliminado)</option>`);
+    const fila = document.createElement('div');
+    fila.className = 'srv-curso-fila';
+    fila.innerHTML = `<select class="srv-curso-sel" aria-label="Curso"><option value="">Elige un curso</option>${opciones.join('')}</select>
+        <input class="srv-curso-avance" maxlength="100" placeholder="Avance (ej. lección 5)" aria-label="Avance">
+        <button type="button" class="btn-action btn-del" onclick="quitarFilaCurso(this)" title="Eliminar este curso"><i class="fa-solid fa-trash-can"></i></button>
+        <button type="button" class="btn-action btn-edit srv-curso-editar" onclick="editarFilaCurso(this)" title="Editar este curso"></button>`;
+    if (curso) { fila.querySelector('select').value = String(curso.estudio_id); fila.querySelector('input').value = curso.avance || ''; }
+    fijarBloqueo(fila, bloqueada);
+    return fila;
+}
+
+function fijarBloqueo(fila, bloqueada) {
+    fila.classList.toggle('bloqueada', bloqueada);
+    fila.querySelectorAll('select, input').forEach(el => { el.disabled = bloqueada; });
+    fila.querySelector('.srv-curso-editar').innerHTML = iconoFila(bloqueada);
+}
+
+function pintarFilasCurso(cursos, bloqueadas) {
+    const caja = document.getElementById('horasCursosFilas');
+    caja.innerHTML = '';
+    (cursos.length ? cursos : [null]).forEach(c => caja.appendChild(filaCurso(c, bloqueadas && Boolean(c))));
+    document.getElementById('horasCursosBloque').dataset.sinCursos = cache.estudio.length ? '' : '1';
+}
+
+const agregarFilaCurso = () => document.getElementById('horasCursosFilas').appendChild(filaCurso(null, false));
+
+function quitarFilaCurso(boton) {
+    const caja = document.getElementById('horasCursosFilas'), fila = boton.closest('.srv-curso-fila');
+    if (caja.children.length > 1) fila.remove();
+    else { fila.querySelector('select').value = ''; fila.querySelector('input').value = ''; fijarBloqueo(fila, false); }
+}
+
+function editarFilaCurso(boton) {
+    const fila = boton.closest('.srv-curso-fila');
+    fijarBloqueo(fila, !fila.classList.contains('bloqueada'));
+    if (!fila.classList.contains('bloqueada')) fila.querySelector('select').focus();
+}
+
+// Las filas sin curso ni avance se ignoran; con avance pero sin curso, se avisa
+function cursosDelFormulario() {
+    return [...document.querySelectorAll('#horasCursosFilas .srv-curso-fila')].map(f => ({ estudio_id: f.querySelector('select').value, avance: f.querySelector('input').value.trim() }))
+        .filter(c => c.estudio_id || c.avance).map(c => {
+            if (!c.estudio_id) throw new Error('Elige el curso en cada fila que tenga avance.');
+            return { estudio_id: Number(c.estudio_id), avance: c.avance };
+        });
 }
 
 function pintarHoras() {
@@ -160,12 +225,13 @@ function pintarHoras() {
         <article class="srv-item">
             <div class="srv-cuerpo"><div class="srv-lugar">${esc(fechaCorta(r.fecha))}</div>
                 <div class="srv-titulo">${duracion(r.minutos)}</div>
+                ${(r.cursos || []).map(c => `<div class="srv-nota"><i class="fa-solid fa-book-open"></i> ${esc(c.nombre)}${c.avance ? ' — ' + esc(c.avance) : ''}</div>`).join('')}
                 ${r.nota ? `<div class="srv-nota">${esc(r.nota)}</div>` : ''}</div>
             ${botonesDe('horas', r.id)}
         </article>`).join('') : vacio(false, 'No has anotado tiempo en este mes.');
 }
 
-// --- REVISITAS Y ESTUDIOS (una pantalla con dos pestañas) ---
+// --- REVISITAS Y CURSOS (una pantalla con dos pestañas) ---
 const PESTANAS = { revisita: 'servicio.revisitas', estudio: 'servicio.estudios' };
 let pestanaPersonas = 'revisita';
 
@@ -200,7 +266,7 @@ function pintarRevisitas() {
                 ${r.tema ? `<div class="srv-nota">${esc(r.tema)}</div>` : ''}
                 ${r.pregunta ? `<div class="srv-nota"><b>Pregunta:</b> ${esc(r.pregunta)}</div>` : ''}
                 <div class="srv-enlaces">${enlaceTelefono(r.telefono)}${enlaceMaps(r.ubicacion)}</div>
-                <div class="srv-botones">${conPermiso('servicio.estudios', `<button type="button" class="srv-chip" onclick="convertirEnEstudio(${r.id})"><i class="fa-solid fa-book-open"></i> Convertir en estudio</button>`)}</div>
+                <div class="srv-botones">${conPermiso('servicio.estudios', `<button type="button" class="srv-chip" onclick="convertirEnEstudio(${r.id})"><i class="fa-solid fa-book-open"></i> Convertir en curso</button>`)}</div>
             </div>
             ${botonesDe('revisita', r.id)}
         </article>`).join('') : vacio(cache.revisita.length, 'Todavía no has anotado revisitas.');
@@ -208,20 +274,20 @@ function pintarRevisitas() {
 const limpiarFiltrosRevisitas = () => { limpiarCampos('revNombre', 'revCalle', 'revDesde', 'revHasta'); pintarRevisitas(); };
 
 async function convertirEnEstudio(id) {
-    const ok = await Swal.fire({ title: '¿Pasar a Estudios?', text: 'Deja de estar en Revisitas; lo conversado queda como primera sesión.', icon: 'question', showCancelButton: true, confirmButtonText: 'Convertir', cancelButtonText: 'Cancelar' });
+    const ok = await Swal.fire({ title: '¿Pasar a Cursos?', text: 'Deja de estar en Revisitas; lo conversado queda como primera sesión.', icon: 'question', showCancelButton: true, confirmButtonText: 'Convertir', cancelButtonText: 'Cancelar' });
     if (!ok.isConfirmed) return;
-    try { await pedirJson(`${rutaDe('revisita', id)}/estudio`, { method: 'POST' }); Toast.fire({ icon: 'success', title: 'Ahora está en Estudios' }); mostrarPestanaPersonas('estudio'); }
+    try { await pedirJson(`${rutaDe('revisita', id)}/estudio`, { method: 'POST' }); Toast.fire({ icon: 'success', title: 'Ahora está en Cursos' }); mostrarPestanaPersonas('estudio'); }
     catch (error) { avisarError(error); }
 }
 
-// --- ESTUDIOS ---
+// --- CURSOS (en el código siguen llamándose estudios) ---
 async function cargarEstudios() { if (await cargarLista('estudio')) pintarEstudios(); }
 
 function pintarEstudios() {
     const nombre = valorDe('estNombre'), estado = valorDe('estEstado');
     const lista = cache.estudio.filter(r => contiene(r.nombre, nombre) && (!estado || r.estado === estado));
     const activos = cache.estudio.filter(r => r.estado === 'ACTIVO').length;
-    document.getElementById('estudiosTotal').textContent = `${activos} ${activos === 1 ? 'estudio activo' : 'estudios activos'}`;
+    document.getElementById('estudiosTotal').textContent = `${activos} ${activos === 1 ? 'curso activo' : 'cursos activos'}`;
     document.getElementById('estudiosLista').innerHTML = lista.length ? lista.map(r => `
         <article class="srv-item">
             <div class="srv-cuerpo">
@@ -233,7 +299,7 @@ function pintarEstudios() {
                 <div class="srv-botones"><button type="button" class="srv-chip" onclick="abrirSesiones(${r.id})"><i class="fa-solid fa-clock-rotate-left"></i> Sesiones</button></div>
             </div>
             ${botonesDe('estudio', r.id)}
-        </article>`).join('') : vacio(cache.estudio.length, 'Todavía no has anotado estudios.');
+        </article>`).join('') : vacio(cache.estudio.length, 'Todavía no has anotado cursos.');
 }
 
 let estudioAbierto = null;
@@ -281,21 +347,285 @@ document.getElementById('formSesion').addEventListener('submit', async (e) => {
 });
 
 // --- NO EN CASA ---
+// Se anota por lugar: arriba la fecha, el territorio y la manzana; dentro, cada calle con sus casas.
+// Cada casa se guarda en el servidor al anotarla, así que se puede cerrar el panel y seguir después.
 const seleccionNoCasa = new Set();
+let territoriosServicio = [];       // número y cantidad de manzanas de cada territorio
+const grupoNoCasa = { fecha: '', territorio: '', manzana: '' };
+let callesNoCasa = [];              // calles abiertas en el panel (también las que aún no tienen casas)
+let casaEditando = null;            // { calle, id } mientras se anota o se corrige una casa (id null = nueva)
 
 async function cargarNoCasa() {
     if (!await cargarLista('nocasa')) return;
-    let territorios = [];
-    try { territorios = await pedirJson('/api/servicio/territorios'); } catch (e) { avisarError(e); }
-    const numeros = [...new Set([...territorios.map(t => String(t.numero)), ...cache.nocasa.map(r => r.territorio).filter(Boolean)])];
-    const opciones = numeros.map(n => `<option value="${esc(n)}">Territorio ${esc(n)}</option>`).join('');
-    for (const [id, primera] of [['noCasaTerritorio', '(Todos)'], ['noCasaFormTerritorio', '(Sin territorio)']]) {
-        const select = document.getElementById(id), actual = select.value;
-        select.innerHTML = `<option value="">${primera}</option>${opciones}`;
-        select.value = actual;
-    }
+    try { territoriosServicio = await pedirJson('/api/servicio/territorios'); } catch (e) { avisarError(e); }
+    const numeros = numerosTerritorio();
+    const select = document.getElementById('noCasaTerritorio'), actual = select.value;
+    select.innerHTML = `<option value="">(Todos)</option>${numeros.map(n => `<option value="${esc(n)}">Territorio ${esc(n)}</option>`).join('')}`;
+    select.value = actual;
     [...seleccionNoCasa].forEach(id => { if (!cache.nocasa.some(r => r.id === id)) seleccionNoCasa.delete(id); });
     pintarNoCasa();
+}
+
+const numerosTerritorio = () => [...new Set([...territoriosServicio.map(t => String(t.numero)), ...cache.nocasa.map(r => r.territorio).filter(Boolean)])];
+
+// --- PANEL PARA ANOTAR ---
+// El lugar y las calles sin casas quedan guardados en este equipo, para retomarlos al volver
+const claveBorradorNoCasa = () => `nocasa_borrador_${(typeof session === 'object' && session && session.id) || 0}`;
+const guardarBorradorNoCasa = () => { try { localStorage.setItem(claveBorradorNoCasa(), JSON.stringify({ ...grupoNoCasa, calles: callesNoCasa })); } catch (e) { /* sin espacio: se sigue igual */ } };
+const leerBorradorNoCasa = () => { try { return JSON.parse(localStorage.getItem(claveBorradorNoCasa())) || {}; } catch (e) { return {}; } };
+
+// Con un id se abre en el lugar de esa dirección y la deja lista para corregir; con un lugar, en ese registro
+function abrirPanelNoCasa(id = null, lugar = null) {
+    const r = id ? cache.nocasa.find(x => x.id === id) : null;
+    const b = r || lugar || leerBorradorNoCasa();
+    grupoNoCasa.fecha = b.fecha || hoyLocal();
+    grupoNoCasa.territorio = b.territorio || '';
+    grupoNoCasa.manzana = b.manzana || '';
+    callesNoCasa = (r || lugar) ? [] : (Array.isArray(b.calles) ? b.calles : []);
+    casaEditando = r ? { calle: r.calle || '', id: r.id } : null;
+    document.getElementById('ncGrupoFecha').value = grupoNoCasa.fecha;
+    llenarTerritoriosNoCasa();
+    pintarPanelNoCasa();
+    abrirModal('nocasa');
+}
+
+function llenarTerritoriosNoCasa() {
+    const numeros = [...new Set([...numerosTerritorio(), grupoNoCasa.territorio].filter(Boolean))];
+    const sel = document.getElementById('ncGrupoTerritorio');
+    sel.innerHTML = `<option value="">—</option>${numeros.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}`;
+    sel.value = grupoNoCasa.territorio;
+    llenarManzanasNoCasa();
+}
+
+// Las manzanas salen del territorio elegido: de la 1 hasta las que tenga registradas
+function llenarManzanasNoCasa() {
+    const t = territoriosServicio.find(x => String(x.numero) === String(grupoNoCasa.territorio));
+    const total = Math.max(0, Math.min(Number(t && t.cantidad_manzanas) || 0, 200));
+    const numeros = [...new Set([...Array.from({ length: total }, (_, i) => String(i + 1)), grupoNoCasa.manzana].filter(Boolean))];
+    const sel = document.getElementById('ncGrupoManzana');
+    sel.disabled = !grupoNoCasa.territorio;
+    sel.innerHTML = `<option value="">${grupoNoCasa.territorio ? '—' : 'Elige el territorio'}</option>${numeros.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}`;
+    sel.value = grupoNoCasa.manzana;
+}
+
+// Al cambiar de lugar se muestra lo anotado en el nuevo lugar (lo anterior ya está guardado)
+function cambiarLugarNoCasa(cambioTerritorio) {
+    grupoNoCasa.fecha = valorDe('ncGrupoFecha');
+    grupoNoCasa.territorio = valorDe('ncGrupoTerritorio');
+    grupoNoCasa.manzana = cambioTerritorio ? '' : valorDe('ncGrupoManzana');
+    if (cambioTerritorio) llenarManzanasNoCasa();
+    callesNoCasa = [];
+    casaEditando = null;
+    guardarBorradorNoCasa();
+    pintarPanelNoCasa();
+}
+
+const esteLugar = (r) => r.fecha === grupoNoCasa.fecha && (r.territorio || '') === grupoNoCasa.territorio && (r.manzana || '') === grupoNoCasa.manzana;
+
+// Las calles de este lugar: las que ya tienen casas anotadas y las que se abrieron en el panel
+function callesDelPanel() {
+    // en el orden en que se anotaron: la lista de la pantalla viene de la más nueva a la más antigua
+    const guardadas = cache.nocasa.filter(esteLugar).slice().sort((a, b) => a.id - b.id);
+    const nombres = [...new Set([...guardadas.map(r => r.calle || ''), ...callesNoCasa])];
+    if (!nombres.length) nombres.push('');
+    return nombres.map(nombre => ({ nombre, casas: guardadas.filter(r => (r.calle || '') === nombre) }));
+}
+
+function pintarPanelNoCasa() {
+    const calles = callesDelPanel();
+    const total = calles.reduce((n, c) => n + c.casas.length, 0);
+    document.getElementById('ncResumen').textContent = total
+        ? `${total} ${total === 1 ? 'dirección anotada' : 'direcciones anotadas'} en este lugar`
+        : 'Todavía no has anotado direcciones en este lugar.';
+    pintarTerminarNoCasa(total);
+    document.getElementById('ncCalles').innerHTML = calles.map((c, i) => {
+        const aqui = casaEditando && casaEditando.calle === c.nombre;
+        const casas = c.casas.map(r => (aqui && casaEditando.id === r.id) ? formularioCasaNoCasa(i, r) : filaCasaNoCasa(i, r)).join('');
+        const nueva = aqui && casaEditando.id === null ? formularioCasaNoCasa(i, null) : '';
+        const mas = nueva ? '' : conPermiso('servicio.no_en_casa', `<button type="button" class="nc-mas" onclick="nuevaCasaNoCasa(${i})"><i class="fa-solid fa-plus"></i> Agregar casa</button>`);
+        return `<section class="nc-calle">
+            <div class="nc-calle-cab">
+                <i class="fa-solid fa-road"></i>
+                ${conPermiso('servicio.no_en_casa', `<input class="nc-calle-nombre" value="${esc(c.nombre)}" maxlength="120" placeholder="Nombre de la calle" onchange="renombrarCalleNoCasa(${i}, this.value)">`)}
+                ${conPermiso('servicio.no_en_casa', `<button type="button" class="btn-action btn-del" onclick="quitarCalleNoCasa(${i})" title="Quitar esta calle"><i class="fa-solid fa-trash-can"></i></button>`)}
+            </div>
+            <div class="nc-casas">${casas}${nueva}</div>
+            ${mas}
+        </section>`;
+    }).join('');
+}
+
+// Mientras el registro no esté terminado se puede seguir agregando; al terminarlo se cierra el panel
+function pintarTerminarNoCasa(total) {
+    const casas = cache.nocasa.filter(esteLugar);
+    const terminado = total > 0 && casas.every(r => Number(r.terminado) === 1);
+    document.getElementById('ncTerminar').innerHTML = !total ? '' : conPermiso('servicio.no_en_casa',
+        `<button type="button" class="${terminado ? 'btn-cancel' : 'btn-primary'} nc-terminar" onclick="terminarLugarNoCasa(${terminado ? 0 : 1})">
+            <i class="fa-solid fa-${terminado ? 'rotate-left' : 'flag-checkered'}"></i> ${terminado ? 'Reabrir este registro' : 'Terminado'}
+        </button>`);
+}
+
+async function terminarLugarNoCasa(terminado) {
+    try {
+        await enviarJson('/api/servicio/no-en-casa/terminar', 'POST', { ...grupoNoCasa, terminado });
+        await cargarNoCasa();
+        if (terminado) { cerrarModal(); Toast.fire({ icon: 'success', title: 'Registro terminado' }); }
+        else pintarPanelNoCasa();
+    } catch (error) { avisarError(error); }
+}
+
+const visitasDe = (r) => [1, 2, 3].filter(n => r['visita' + n]).map(n => `${n}ª ${fechaCorta(r['visita' + n])}`).join(' · ');
+
+const filaCasaNoCasa = (i, r) => `
+    <article class="nc-casa">
+        <div class="nc-casa-datos">
+            <div class="nc-casa-titulo">${r.numero_casa ? 'N° ' + esc(r.numero_casa) : 'Sin número'}</div>
+            ${r.numero_medidor ? `<div>Medidor: ${esc(r.numero_medidor)}</div>` : ''}
+            ${r.descripcion ? `<div class="srv-nota">${esc(r.descripcion)}</div>` : ''}
+            ${visitasDe(r) ? `<div class="srv-lugar">${esc(visitasDe(r))}</div>` : ''}
+            <div class="srv-enlaces">${enlaceMaps(r.ubicacion)}</div>
+        </div>
+        <div class="srv-acciones">
+            ${conPermiso('servicio.no_en_casa', `<button type="button" class="btn-action btn-edit" onclick="editarCasaNoCasa(${i}, ${r.id})" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>`)}
+            ${conPermiso('servicio.no_en_casa', `<button type="button" class="btn-action btn-del" onclick="eliminarCasaNoCasa(${r.id})" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>`)}
+        </div>
+    </article>`;
+
+const formularioCasaNoCasa = (i, r) => `
+    <form class="nc-casa-form" onsubmit="guardarCasaNoCasa(event, ${i}, ${r ? r.id : 'null'})">
+        <div><label>Número</label><input name="numero_casa" maxlength="20" value="${r ? esc(r.numero_casa) : ''}"></div>
+        <div><label>Medidor</label><input name="numero_medidor" maxlength="30" value="${r ? esc(r.numero_medidor) : ''}"></div>
+        <div class="nc-f2"><label>Ubicación</label>
+            <div class="nc-ubi-fila">
+                <input name="ubicacion" type="url" maxlength="300" placeholder="Enlace de Maps" value="${r ? esc(r.ubicacion) : ''}">
+                <button type="button" class="nc-gps" onclick="usarMiUbicacion(this)" title="Usar mi ubicación" aria-label="Usar mi ubicación"><i class="fa-solid fa-location-crosshairs"></i></button>
+            </div>
+        </div>
+        <div class="nc-f2"><label>Descripción</label><textarea name="descripcion" rows="2" maxlength="500">${r ? esc(r.descripcion) : ''}</textarea></div>
+        <div class="nc-f2 nc-visitas">${[1, 2, 3].map(n => `
+            <div class="nc-visita">
+                <label class="nc-check"><input type="checkbox" data-visita="${n}" ${r && r['visita' + n] ? 'checked' : ''} onchange="marcarVisitaForm(this, ${n})"> ${n}ª visita</label>
+                <input type="hidden" name="visita${n}" value="${r ? (r['visita' + n] || '') : ''}">
+                <span class="nc-fecha">${r && r['visita' + n] ? esc(fechaCorta(r['visita' + n])) : ''}</span>
+            </div>`).join('')}
+        </div>
+        <div class="nc-f2 nc-form-botones">
+            <button type="button" class="btn-cancel" onclick="cancelarCasaNoCasa()">Cancelar</button>
+            <button type="submit" class="btn-primary"><i class="fa-solid fa-check"></i> ${r ? 'Guardar' : 'Agregar'}</button>
+        </div>
+    </form>`;
+
+// Al marcar una visita se anota la fecha de hoy debajo; al quitarla se borra
+function marcarVisitaForm(casilla, n) {
+    const caja = casilla.closest('.nc-visita');
+    casilla.form.elements['visita' + n].value = casilla.checked ? hoyLocal() : '';
+    caja.querySelector('.nc-fecha').textContent = casilla.checked ? fechaCorta(hoyLocal()) : '';
+}
+
+const enfocarPanel = (sel) => { const el = document.querySelector(sel); if (el) el.focus(); };
+
+function agregarCalleNoCasa() {
+    const calles = callesDelPanel();
+    const sinNombre = calles.findIndex(c => !c.nombre.trim());
+    if (sinNombre >= 0) {
+        Toast.fire({ icon: 'info', title: 'Primero ponle nombre a la calle' });
+        enfocarPanel(`.nc-calle:nth-of-type(${sinNombre + 1}) .nc-calle-nombre`);
+        return;
+    }
+    callesNoCasa = [...callesNoCasa, ''];
+    casaEditando = null;
+    guardarBorradorNoCasa();
+    pintarPanelNoCasa();
+    enfocarPanel('.nc-calle:last-of-type .nc-calle-nombre');
+}
+
+// Cambiar el nombre de una calle cambia también el de las direcciones que ya tiene
+async function renombrarCalleNoCasa(i, valor) {
+    const c = callesDelPanel()[i];
+    if (!c) return;
+    const nombre = valor.trim().slice(0, 120);
+    if (nombre === c.nombre) return;
+    if (nombre && callesDelPanel().some((x, j) => j !== i && x.nombre === nombre)) {
+        Swal.fire('Ya existe', 'En este lugar ya hay una calle con ese nombre.', 'info');
+        pintarPanelNoCasa();
+        return;
+    }
+    callesNoCasa = callesNoCasa.filter(x => x !== c.nombre);
+    callesNoCasa.push(nombre);
+    if (casaEditando && casaEditando.calle === c.nombre) casaEditando = { ...casaEditando, calle: nombre };
+    guardarBorradorNoCasa();
+    try {
+        for (const r of c.casas) await guardarRegistro('nocasa', r.id, { ...r, calle: nombre });
+        if (c.casas.length) await cargarNoCasa();
+    } catch (error) { avisarError(error); }
+    pintarPanelNoCasa();
+}
+
+async function quitarCalleNoCasa(i) {
+    const c = callesDelPanel()[i];
+    if (!c) return;
+    if (c.casas.length) {
+        const ok = await Swal.fire({ title: `¿Eliminar la calle y sus ${c.casas.length} ${c.casas.length === 1 ? 'dirección' : 'direcciones'}?`, icon: 'warning', showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#ef4444' });
+        if (!ok.isConfirmed) return;
+        try {
+            for (const r of c.casas) await pedirJson(rutaDe('nocasa', r.id), { method: 'DELETE' });
+            await cargarNoCasa();
+        } catch (error) { avisarError(error); }
+    }
+    callesNoCasa = callesNoCasa.filter(x => x !== c.nombre);
+    casaEditando = null;
+    guardarBorradorNoCasa();
+    pintarPanelNoCasa();
+}
+
+function nuevaCasaNoCasa(i) {
+    const c = callesDelPanel()[i];
+    if (!c) return;
+    if (!c.nombre.trim()) {
+        Toast.fire({ icon: 'info', title: 'Escribe primero el nombre de la calle' });
+        enfocarPanel(`.nc-calle:nth-of-type(${i + 1}) .nc-calle-nombre`);
+        return;
+    }
+    casaEditando = { calle: c.nombre, id: null };
+    pintarPanelNoCasa();
+    enfocarPanel('.nc-casa-form [name="numero_casa"]');
+}
+
+function editarCasaNoCasa(i, id) {
+    const c = callesDelPanel()[i];
+    if (!c) return;
+    casaEditando = { calle: c.nombre, id };
+    pintarPanelNoCasa();
+}
+
+function cancelarCasaNoCasa() { casaEditando = null; pintarPanelNoCasa(); }
+
+async function guardarCasaNoCasa(e, i, id) {
+    e.preventDefault();
+    const c = callesDelPanel()[i];
+    if (!c) return;
+    if (!grupoNoCasa.fecha) { Swal.fire('Falta un dato', 'Elige la fecha.', 'warning'); return; }
+    const datos = Object.fromEntries(new FormData(e.target));
+    try {
+        await guardarRegistro('nocasa', id, { ...grupoNoCasa, calle: c.nombre, ...datos });
+        casaEditando = null;
+        if (!callesNoCasa.includes(c.nombre)) callesNoCasa.push(c.nombre);
+        guardarBorradorNoCasa();
+        await cargarNoCasa();
+        pintarPanelNoCasa();
+        Toast.fire({ icon: 'success', title: id ? 'Guardado' : 'Dirección agregada' });
+    } catch (error) { avisarError(error); }
+}
+
+async function eliminarCasaNoCasa(id) {
+    const ok = await Swal.fire({ title: '¿Eliminar esta dirección?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#ef4444' });
+    if (!ok.isConfirmed) return;
+    try {
+        await pedirJson(rutaDe('nocasa', id), { method: 'DELETE' });
+        if (casaEditando && casaEditando.id === id) casaEditando = null;
+        await cargarNoCasa();
+        pintarPanelNoCasa();
+    } catch (error) { avisarError(error); }
 }
 
 function noCasaFiltrados() {
@@ -307,9 +637,95 @@ function noCasaFiltrados() {
 const direccionNoCasa = (r) => [r.calle, r.numero_casa && `N° ${r.numero_casa}`].filter(Boolean).join(' ') || 'Sin dirección';
 const lugarNoCasa = (r) => [r.territorio && `Territorio ${r.territorio}`, r.manzana && `Manzana ${r.manzana}`].filter(Boolean).join(' · ');
 
+// Sin filtros se ven los registros y se despliegan; al filtrar se ven las direcciones sueltas
+const registrosAbiertos = new Set();
+const claveLugar = (r) => `${r.fecha}|${r.territorio || ''}|${r.manzana || ''}`;
+const hayFiltrosNoCasa = () => Boolean(valorDe('noCasaDesde') || valorDe('noCasaHasta') || valorDe('noCasaTerritorio') || valorDe('noCasaCalle'));
+
+function registrosNoCasa() {
+    const mapa = new Map();
+    cache.nocasa.forEach(r => {
+        const clave = claveLugar(r);
+        if (!mapa.has(clave)) mapa.set(clave, { clave, fecha: r.fecha, territorio: r.territorio || '', manzana: r.manzana || '', casas: [] });
+        mapa.get(clave).casas.push(r);
+    });
+    // los registros, del más nuevo al más antiguo; dentro, las direcciones en el orden en que se anotaron
+    return [...mapa.values()].map(g => ({ ...g, casas: g.casas.slice().sort((a, b) => a.id - b.id) }));
+}
+
+const lugarRegistro = (g) => [g.territorio && `Territorio ${g.territorio}`, g.manzana && `Manzana ${g.manzana}`].filter(Boolean).join(' · ') || 'Sin territorio';
+
 function pintarNoCasa() {
     const lista = noCasaFiltrados();
-    document.getElementById('noCasaLista').innerHTML = lista.length ? lista.map(r => `
+    const caja = document.getElementById('noCasaLista');
+    if (hayFiltrosNoCasa()) {
+        caja.innerHTML = lista.length ? lista.map(filaNoCasa).join('') : vacio(cache.nocasa.length, 'Todavía no has anotado direcciones.');
+    } else {
+        const grupos = registrosNoCasa();
+        caja.innerHTML = grupos.length ? grupos.map(tarjetaRegistroNoCasa).join('') : vacio(false, 'Todavía no has anotado direcciones.');
+    }
+    pintarSeleccion(lista);
+}
+
+function tarjetaRegistroNoCasa(g, i) {
+    const abierto = registrosAbiertos.has(g.clave);
+    const terminado = g.casas.every(r => Number(r.terminado) === 1);
+    const calles = [...new Set(g.casas.map(r => r.calle || 'Sin calle'))];
+    const marcadas = g.casas.filter(r => seleccionNoCasa.has(r.id)).length;
+    const cuenta = `${g.casas.length} ${g.casas.length === 1 ? 'dirección' : 'direcciones'} · ${calles.length} ${calles.length === 1 ? 'calle' : 'calles'}`;
+    return `<article class="nc-registro${abierto ? ' abierto' : ''}">
+        <div class="nc-reg-cab">
+            <input type="checkbox" class="srv-check" aria-label="Seleccionar todo el registro" ${marcadas === g.casas.length ? 'checked' : ''} onchange="marcarRegistroNoCasa(${i}, this.checked)">
+            <button type="button" class="nc-reg-abrir" aria-expanded="${abierto}" onclick="alternarRegistroNoCasa(${i})">
+                <span class="nc-reg-datos">
+                    <span class="srv-lugar">${esc(fechaCorta(g.fecha))}</span>
+                    <span class="nc-reg-titulo">${esc(lugarRegistro(g))}</span>
+                    <span class="srv-lugar">${cuenta}</span>
+                </span>
+                <span class="badge ${terminado ? 'badge-si' : 'badge-gray'}">${terminado ? 'Terminado' : 'En curso'}</span>
+                <i class="fa-solid fa-chevron-${abierto ? 'up' : 'down'} nc-reg-flecha"></i>
+            </button>
+        </div>
+        <div class="nc-reg-botones">
+            ${conPermiso('servicio.no_en_casa', `<button type="button" class="btn-primary" onclick="continuarRegistroNoCasa(${i})"><i class="fa-solid fa-plus"></i> Seguir</button>`)}
+            ${conPermiso('servicio.no_en_casa', `<button type="button" class="btn-cancel" onclick="terminarRegistroNoCasa(${i}, ${terminado ? 0 : 1})"><i class="fa-solid fa-${terminado ? 'rotate-left' : 'flag-checkered'}"></i> ${terminado ? 'Reabrir' : 'Terminado'}</button>`)}
+        </div>
+        ${abierto ? `<div class="nc-reg-casas">${calles.map(c => `
+            <div class="nc-reg-calle"><i class="fa-solid fa-road"></i> ${esc(c)}</div>
+            ${g.casas.filter(r => (r.calle || 'Sin calle') === c).map(filaNoCasa).join('')}`).join('')}</div>` : ''}
+    </article>`;
+}
+
+function alternarRegistroNoCasa(i) {
+    const g = registrosNoCasa()[i];
+    if (!g) return;
+    if (registrosAbiertos.has(g.clave)) registrosAbiertos.delete(g.clave); else registrosAbiertos.add(g.clave);
+    pintarNoCasa();
+}
+
+function continuarRegistroNoCasa(i) {
+    const g = registrosNoCasa()[i];
+    if (g) abrirPanelNoCasa(null, { fecha: g.fecha, territorio: g.territorio, manzana: g.manzana });
+}
+
+async function terminarRegistroNoCasa(i, terminado) {
+    const g = registrosNoCasa()[i];
+    if (!g) return;
+    try {
+        await enviarJson('/api/servicio/no-en-casa/terminar', 'POST', { fecha: g.fecha, territorio: g.territorio, manzana: g.manzana, terminado });
+        await cargarNoCasa();
+        Toast.fire({ icon: 'success', title: terminado ? 'Registro terminado' : 'Registro reabierto' });
+    } catch (error) { avisarError(error); }
+}
+
+function marcarRegistroNoCasa(i, marcado) {
+    const g = registrosNoCasa()[i];
+    if (!g) return;
+    g.casas.forEach(r => { if (marcado) seleccionNoCasa.add(r.id); else seleccionNoCasa.delete(r.id); });
+    pintarNoCasa();
+}
+
+const filaNoCasa = (r) => `
         <article class="srv-item">
             <input type="checkbox" class="srv-check" aria-label="Seleccionar" ${seleccionNoCasa.has(r.id) ? 'checked' : ''} onchange="marcarNoCasa(${r.id}, this.checked)">
             <div class="srv-cuerpo">
@@ -322,17 +738,17 @@ function pintarNoCasa() {
                     `<button type="button" class="srv-chip ${r['visita' + n] ? 'hecha' : ''}" onclick="alternarVisita(${r.id}, ${n})">${n}ª visita${r['visita' + n] ? ` <b>${fechaCorta(r['visita' + n]).slice(0, 5)}</b>` : ''}</button>`)).join('')}</div>
             </div>
             ${botonesDe('nocasa', r.id)}
-        </article>`).join('')
-        : vacio(cache.nocasa.length, 'Todavía no has anotado direcciones.');
-    pintarSeleccion(lista);
-}
+        </article>`;
 
 // Solo cuenta lo seleccionado que se ve: nunca se comparte algo que el filtro está ocultando
 const seleccionVisible = () => noCasaFiltrados().filter(r => seleccionNoCasa.has(r.id));
 
 function pintarSeleccion(lista = noCasaFiltrados()) {
     const n = seleccionVisible().length;
-    document.getElementById('noCasaCuenta').textContent = n ? `${n} de ${lista.length} seleccionados` : `${lista.length} registros`;
+    const direcciones = `${lista.length} ${lista.length === 1 ? 'dirección' : 'direcciones'}`;
+    const grupos = hayFiltrosNoCasa() ? 0 : registrosNoCasa().length;
+    document.getElementById('noCasaCuenta').textContent = n ? `${n} de ${lista.length} seleccionadas`
+        : (grupos ? `${grupos} ${grupos === 1 ? 'registro' : 'registros'} · ${direcciones}` : direcciones);
     document.getElementById('noCasaTodos').checked = lista.length > 0 && n === lista.length;
     document.getElementById('noCasaCopiar').disabled = !n;
     document.getElementById('noCasaWhatsapp').disabled = !n;
