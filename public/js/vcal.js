@@ -230,10 +230,14 @@ function renderVCal() {
     const month = vcalState.viewMonth;
     const todayStr = vcalTodayStr();
 
-    // Opciones de año (1950 a año actual + 5)
-    const maxYear = new Date().getFullYear() + 5;
+    // Opciones de año: de 110 años atrás hasta el año actual + 5, para que quepan las fechas de
+    // nacimiento de los publicadores mayores (antes empezaba en 1950 y no se podía elegir 1948).
+    // Si la fecha guardada es aún más antigua, ese año se añade igual para que salga seleccionado.
+    const hoyAnio = new Date().getFullYear();
+    const maxYear = Math.max(hoyAnio + 5, year);
+    const minYear = Math.min(hoyAnio - 110, year);
     let yearOpts = '';
-    for (let y = maxYear; y >= 1950; y--) {
+    for (let y = maxYear; y >= minYear; y--) {
         yearOpts += `<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`;
     }
     const monthOpts = VCAL_MESES.map((m, idx) => `<option value="${idx}" ${idx === month ? 'selected' : ''}>${m}</option>`).join('');
