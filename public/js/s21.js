@@ -8,6 +8,28 @@ async function obtenerPlantillaS21() {
     return await r.arrayBuffer();
 }
 
+// --- LA TARJETA, SIN LA MEDIA HOJA EN BLANCO ---
+// La plantilla oficial viene en una hoja A4 y la tarjeta ocupa solo la parte de arriba, así que al
+// imprimirla salía media hoja vacía. Aquí se recorta la página al recuadro de la tarjeta: queda de
+// 585.5 x 440.2 pt (20.7 x 15.5 cm), parecida a una A5 apaisada.
+// Medidas tomadas sobre public/plantillas/S-21.pdf (A4 de 595.2 x 841.9 pt), contadas desde la esquina
+// superior izquierda: del título hasta la línea de "Total". Si reemplazas la plantilla, vuelve a medirlas.
+const TARJETA_S21 = { izquierda: 16.8, arriba: 41.9, derecha: 578.3, abajo: 458.1, margen: 12 };
+
+function recortarATarjeta(pdfDoc) {
+    const { izquierda, arriba, derecha, abajo, margen } = TARJETA_S21;
+    const ancho = (derecha - izquierda) + margen * 2, alto = (abajo - arriba) + margen * 2;
+    for (const pagina of pdfDoc.getPages()) {
+        const caja = pagina.getMediaBox();
+        // Si la plantilla cambiara de tamaño, es mejor dejar la hoja entera que recortar a ciegas
+        if (caja.width < derecha + margen || caja.height < abajo + margen) continue;
+        const x = caja.x + izquierda - margen;
+        const y = caja.y + caja.height - abajo - margen;   // el PDF cuenta la altura desde abajo
+        pagina.setMediaBox(x, y, ancho, alto);
+        pagina.setCropBox(x, y, ancho, alto);
+    }
+}
+
 // --- GENERACIÓN MASIVA DE TARJETAS S-21 EN ZIP ---
 async function generarTarjetasMasivasZIP() {
     try {
@@ -124,7 +146,8 @@ async function rellenarPlantillaPersonalizada(plantillaBuffer, dataHistorial, pu
     
     if (totalHoras > 0) safeSetText('904_32_S21_Value', totalHoras.toString());
     
-    form.flatten(); 
+    form.flatten();
+    recortarATarjeta(pdfDoc);
     return await pdfDoc.save();
 }
 
@@ -242,6 +265,7 @@ async function rellenarTarjetaTotales(plantillaBuffer, datosMeses, titulo, etiqu
     }
 
     form.flatten();
+    recortarATarjeta(pdfDoc);
     return await pdfDoc.save();
 }
 
