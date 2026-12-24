@@ -173,6 +173,7 @@ function construirPayloadPrograma() {
         fechaIni: normalizarFechaYMD(document.getElementById('progFechaIni')?.value) || '',
         fechaFin: normalizarFechaYMD(document.getElementById('progFechaFin')?.value) || '',
         mostrarGrupo: Boolean(document.getElementById('progMostrarColGrupo')?.checked),
+        mes: mesEscritoPrograma(),
         filas: programaFilas.map(f => ({ ...f }))
     };
 }
@@ -222,16 +223,19 @@ function seleccionarTipoPrograma(tipo) {
     const elIni = document.getElementById('progFechaIni');
     const elFin = document.getElementById('progFechaFin');
     const chk = document.getElementById('progMostrarColGrupo');
+    const elMes = document.getElementById('progMes');
 
     if (g && Array.isArray(g.filas)) {
         programaFilas = g.filas.map(f => ({ ...f }));
         if (elIni) elIni.value = g.fechaIni || '';
         if (elFin) elFin.value = g.fechaFin || '';
         if (chk) chk.checked = g.mostrarGrupo !== false;
+        if (elMes) elMes.value = g.mes || '';
     } else {
         programaFilas = [];
         fijarRangoPrograma(tipo, new Date());
         if (chk) chk.checked = true;
+        if (elMes) elMes.value = '';
     }
 
     const selDia = document.getElementById('progDia'); if (selDia) selDia.value = cfg.dia;
@@ -245,6 +249,7 @@ function seleccionarTipoPrograma(tipo) {
 
     salirModoEdicionPrograma();
     estadoProg('', g ? '' : 'Programa nuevo (aún sin guardar)');
+    refrescarPistaMesPrograma();
     cargarManzanasProgramaSelect();
     renderTablaProgramaPreview();
 }
@@ -275,6 +280,8 @@ async function nuevoProgramaSemanaSiguiente() {
     if (fin) { const [y, m, d] = fin.split('-').map(Number); base = new Date(y, m - 1, d + 1); }
     fijarRangoPrograma(programaTipo, base);
     programaFilas = [];
+    const elMes = document.getElementById('progMes');
+    if (elMes) { elMes.value = ''; refrescarPistaMesPrograma(); }   // vuelve al mes que sale de las fechas
     salirModoEdicionPrograma();
     renderTablaProgramaPreview();
     guardarProgramaRemoto();
@@ -282,6 +289,7 @@ async function nuevoProgramaSemanaSiguiente() {
 }
 
 function actualizarCabeceraPrograma() {
+    refrescarPistaMesPrograma();
     renderTablaProgramaPreview();
     programarGuardadoPrograma();
 }
@@ -502,15 +510,19 @@ async function limpiarFilasPrograma() {
 }
 
 /* ---------- Cabecera y colores ---------- */
+// Lo que escriba la persona en "Mes" manda sobre el mes que sale de las fechas
+const mesEscritoPrograma = () => (document.getElementById('progMes')?.value || '').trim();
+
 function obtenerInfoCabeceraPrograma() {
     const fIni = normalizarFechaYMD(document.getElementById('progFechaIni')?.value);
     const fFin = normalizarFechaYMD(document.getElementById('progFechaFin')?.value);
     const mesesNombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const aMano = mesEscritoPrograma();
 
     if (!fIni || !fFin) {
         const hoy = new Date();
         const mesNom = mesesNombres[hoy.getMonth()];
-        return { rangoTexto: `Mes de ${mesNom}`, mesVertical: mesNom.toUpperCase() };
+        return { rangoTexto: `Mes de ${mesNom}`, mesVertical: (aMano || mesNom).toUpperCase() };
     }
 
     const [, m1, d1] = fIni.split('-').map(Number);
@@ -523,8 +535,19 @@ function obtenerInfoCabeceraPrograma() {
         : `${d1} de ${nom1} - ${d2} de ${nom2}`;
     return {
         rangoTexto,
-        mesVertical: (nom2 || nom1).toUpperCase()
+        mesVertical: (aMano || nom2 || nom1).toUpperCase()
     };
+}
+
+// El recuadro muestra, en gris, el mes que se pondría solo si se deja vacío
+function refrescarPistaMesPrograma() {
+    const el = document.getElementById('progMes');
+    if (!el) return;
+    const guardado = el.value;
+    el.value = '';
+    const automatico = obtenerInfoCabeceraPrograma().mesVertical;
+    el.value = guardado;
+    el.placeholder = `${automatico} (se toma de las fechas; escribe aquí para cambiarlo)`;
 }
 
 function claseColorDiaPrograma(dia) {

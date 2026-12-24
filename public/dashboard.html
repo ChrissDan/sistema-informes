@@ -782,6 +782,10 @@
                                 <label>Fecha de Fin del Programa</label>
                                 <input type="text" class="vcal-single-input" id="progFechaFin" placeholder="Fecha fin..." inputmode="none" autocomplete="off" data-vcal="single" onchange="actualizarCabeceraPrograma()">
                             </div>
+                            <div class="col-span-2 prog-edit-only">
+                                <label>Mes de la primera columna <span class="label-hint">(Opcional)</span></label>
+                                <input type="text" id="progMes" maxlength="20" autocomplete="off" oninput="actualizarCabeceraPrograma()" placeholder="Se toma de las fechas; escribe aquí para cambiarlo">
+                            </div>
 
                             <div class="col-span-2 form-section-title prog-edit-only" id="progTituloFila">
                                 <i class="fa-solid fa-plus-circle"></i> 2. Agregar Turno / Salida al Programa

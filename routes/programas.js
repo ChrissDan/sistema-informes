@@ -27,7 +27,8 @@ function sanearPrograma(b) {
         conductor: txt(f.conductor, 120),
         telefono: (limpiarTelefono(f.telefono) || '').slice(0, 9)
     }));
-    return { fechaIni: fechaOVacio(b.fechaIni), fechaFin: fechaOVacio(b.fechaFin), mostrarGrupo: b.mostrarGrupo !== false, filas };
+    // "mes" es lo que la persona escribe a mano para la primera columna; vacío = se calcula con las fechas
+    return { fechaIni: fechaOVacio(b.fechaIni), fechaFin: fechaOVacio(b.fechaFin), mostrarGrupo: b.mostrarGrupo !== false, mes: txt(b.mes, 20), filas };
 }
 
 router.get('/api/programas', async (req, res) => {
