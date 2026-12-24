@@ -98,22 +98,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // En celulares el campo tiene inputmode="none" (index.html): así NO se abre el teclado del sistema,
     // solo este teclado numérico. En computador el teclado físico sigue funcionando.
-    // Quien usa letras puede pasar al teclado del teléfono; se recuerda en este equipo
+    // Quien usa letras pasa al teclado del teléfono con el icono del campo; se recuerda en este equipo
     let conLetras = localStorage.getItem('login_letras') === '1';
     const ponerModo = (letras) => {
         conLetras = letras;
         if (letras) { passwordInput.removeAttribute('inputmode'); localStorage.setItem('login_letras', '1'); }
         else { passwordInput.setAttribute('inputmode', 'none'); localStorage.removeItem('login_letras'); }
     };
+    // El icono muestra el teclado al que se va, no el que se está usando
+    const pintarIcono = () => {
+        if (!toggleKeypad) return;
+        toggleKeypad.className = `fa-solid ${conLetras ? 'fa-calculator' : 'fa-keyboard'} toggle-keypad`;
+        toggleKeypad.title = conLetras ? 'Usar el teclado numérico' : 'Usar el teclado del teléfono (contraseñas con letras)';
+    };
     if (conLetras) ponerModo(true);
-    document.getElementById('keypad-letras').addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        ponerModo(true);
-        keypad.classList.remove('active');
-        passwordInput.blur();   // al volver a tomar el foco, el teléfono abre su teclado
-        passwordInput.focus();
-    });
+    pintarIcono();
 
     let abiertoEn = 0;
     const abrirKeypad = () => {
@@ -130,14 +129,20 @@ document.addEventListener("DOMContentLoaded", () => {
         e.stopPropagation();
     });
 
-    // Alternar con el botón de calculadora/teclado si el usuario desea minimizarlo o abrirlo
+    // El icono del campo cambia de teclado: del numérico al del teléfono y al revés
+    // (antes esto lo hacía un botón con el texto "Mi contraseña tiene letras" dentro del teclado)
     if (toggleKeypad && keypad) {
         toggleKeypad.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (conLetras) ponerModo(false);   // vuelve al teclado numérico
-            keypad.classList.toggle('active');
-            if (keypad.classList.contains('active')) {
+            ponerModo(!conLetras);
+            pintarIcono();
+            if (conLetras) {
+                keypad.classList.remove('active');
+                passwordInput.blur();   // al volver a tomar el foco, el teléfono abre su teclado
+                passwordInput.focus();
+            } else {
+                keypad.classList.add('active');
                 abiertoEn = Date.now();
                 passwordInput.focus();
             }

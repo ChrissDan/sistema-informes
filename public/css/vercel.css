@@ -1828,11 +1828,6 @@ html[data-theme="dark"] .srv-priv-etiqueta { background: #ededed; color: #000; }
     .srv-chip { min-height: 36px; padding: 8px 14px; font-size: 0.8rem; }
     .srv-acciones .btn-action, .srv-curso-fila .btn-action { min-width: 40px; min-height: 40px; }
     .srv-check { width: 24px; height: 24px; }
-    #view-noencasa .srv-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    #view-noencasa .srv-filtros > div { min-width: 0; }
-    #view-noencasa .srv-filtros input, #view-noencasa .srv-filtros select { min-height: 44px; }
-    #view-noencasa .srv-filtros input[type="date"] { padding: 0 2px 0 8px; }
-    #view-noencasa .srv-filtros input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 }
 
 /* "No en casa": panel para anotar un lugar (fecha, territorio y manzana) con sus calles y casas */
@@ -1948,4 +1943,50 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
     .nc-cabecera > div:first-child { grid-column: 1 / -1; }
     #formNoCasa input[type="date"] { font-size: 16px; padding: 0 10px; }
     #formNoCasa input[type="date"]::-webkit-calendar-picker-indicator { display: inline-block; }
+}
+
+/* ==========================================================================
+   El celular: una sola medida para todos los campos
+   ==========================================================================
+   Convivían tres tamaños de letra (13.6, 14 y 16 px) y alturas de 25 a 44 px,
+   según la pantalla. Ahora todos los campos miden igual y van en proporción
+   con su etiqueta: campo de 38 px con letra de 14, etiqueta de 12 y botón de 42.
+   (No se toca el relleno: hay campos con un icono dentro que lo necesitan.) */
+@media (max-width: 768px) {
+    .content-scroll input:not([type="checkbox"]):not([type="radio"]),
+    .content-scroll select,
+    #mainModal input:not([type="checkbox"]):not([type="radio"]),
+    #mainModal select,
+    .vcal-popover .vcal-select,
+    .login-card input:not([type="checkbox"]):not([type="radio"]),
+    .swal2-select, .swal2-input {
+        font-size: 14px !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        box-sizing: border-box;
+    }
+    .content-scroll textarea, #mainModal textarea {
+        font-size: 14px !important;
+        height: auto !important;
+        min-height: 60px !important;
+        box-sizing: border-box;
+    }
+    .content-scroll label, #mainModal label, .login-card label { font-size: 0.75rem; }
+    .form-layout .label-hint { font-size: 0.7rem; }
+
+    /* Los botones acompañan: un poco más altos que los campos, para tocarlos bien */
+    .srv-estrecho .btn-add-new, .srv-estrecho .btn-primary, .srv-estrecho .btn-cancel,
+    #formNoCasa .btn-primary, #formHoras .btn-primary, #formHoras .btn-cancel,
+    #formRevisita .btn-primary, #formRevisita .btn-cancel,
+    #formEstudio .btn-primary, #formEstudio .btn-cancel, #formSesion .btn-primary,
+    .srv-filtros-btn, .srv-limpiar, .nc-agregar-calle, .nc-terminar, .nc-form-botones button,
+    .nc-reg-botones button, .nc-mas {
+        min-height: 42px;
+    }
+    .srv-chip { min-height: 32px; padding: 6px 12px; font-size: 0.75rem; }
+    .srv-acciones .btn-action, .srv-curso-fila .btn-action { min-width: 36px; min-height: 36px; }
+
+    /* Las dos fechas de los filtros ya caben con su icono de calendario */
+    .srv-filtros-caja .srv-filtros input[type="date"] { padding: 0 6px 0 8px; }
+    .srv-filtros-caja .srv-filtros input[type="date"]::-webkit-calendar-picker-indicator { display: inline-block; }
 }
