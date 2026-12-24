@@ -1965,11 +1965,25 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
         min-height: 38px !important;
         box-sizing: border-box;
     }
+    /* Las áreas de texto empiezan igual que los demás campos; quien necesite más las estira */
     .content-scroll textarea, #mainModal textarea {
         font-size: 14px !important;
-        height: auto !important;
-        min-height: 60px !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        padding-top: 8px; padding-bottom: 8px;
+        line-height: 1.3;
+        resize: vertical;
         box-sizing: border-box;
+    }
+
+    /* Fechas y horas: el teléfono les pone relleno propio y quedaban más altas que el resto */
+    .content-scroll input[type="date"], .content-scroll input[type="datetime-local"],
+    .content-scroll input[type="time"], .content-scroll input[type="month"],
+    #mainModal input[type="date"], #mainModal input[type="datetime-local"],
+    #mainModal input[type="time"], #mainModal input[type="month"] {
+        line-height: 1.2;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
     }
     .content-scroll label, #mainModal label, .login-card label { font-size: 0.75rem; }
     .form-layout .label-hint { font-size: 0.7rem; }
