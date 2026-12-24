@@ -59,163 +59,107 @@ async function cargarGraficaAsistencia() {
     } catch (e) {}
 }
 
-// --- REPORTE ANUAL DE ASISTENCIA EN PDF (TODOS LOS REGISTROS) ---
+// --- REPORTE DE ASISTENCIA EN EL FORMULARIO OFICIAL S-88 ---
+// La hoja en blanco está en public/plantillas/S-88.pdf. Para actualizar el formato basta con
+// reemplazar ese archivo conservando los nombres de los campos.
+// Tiene dos tablas (reunión de entre semana arriba, fin de semana abajo) y cada una guarda DOS años
+// de servicio, uno en cada mitad:
+//     columna izquierda -> campos "1-..." (entre semana) y "3-..." (fin de semana)
+//     columna derecha   -> campos "2-..." (entre semana) y "4-..." (fin de semana)
+// Los meses van del 1 al 12 empezando en septiembre, igual que el año de servicio.
+const MESES_S88 = ['SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE', 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO'];
+
+async function obtenerPlantillaS88() {
+    const r = await fetch('/plantillas/S-88.pdf', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('No se pudo cargar la plantilla S-88 (' + r.status + ')');
+    return await r.arrayBuffer();
+}
+
+// Resume un año: por cada mes y tipo de reunión, cuántas reuniones hubo y la asistencia total.
+// Presencial y Zoom son la MISMA reunión: la asistencia se suma y el número de reuniones es el
+// mayor de las dos modalidades (si presencial tuvo 4 semanas y Zoom 4, fueron 4 reuniones, no 8).
+function resumirAsistenciaS88(reuniones) {
+    const vacio = () => MESES_S88.map(() => ({ reuniones: 0, total: 0 }));
+    const resumen = { 'ENTRE SEMANA': vacio(), 'FIN DE SEMANA': vacio() };
+    (reuniones || []).forEach(r => {
+        const tabla = resumen[r.tipo];
+        if (!tabla) return;
+        const i = MESES_S88.indexOf(String(r.mes || '').toUpperCase().trim());
+        if (i === -1) return;
+        const semanas = [r.sem1, r.sem2, r.sem3, r.sem4, r.sem5].map(v => parseInt(v) || 0);
+        tabla[i].total += semanas.reduce((a, b) => a + b, 0);
+        tabla[i].reuniones = Math.max(tabla[i].reuniones, semanas.filter(v => v > 0).length);
+    });
+    return resumen;
+}
+
+// Rellena una de las dos columnas de la hoja con un año de servicio completo.
+function escribirAnioEnS88(form, bloqueEntre, bloqueFin, anio, reuniones) {
+    const poner = (campo, texto) => {
+        try { const f = form.getTextField(campo); if (f) f.setText(texto === null || texto === undefined ? '' : String(texto)); }
+        catch (e) {}
+    };
+    const resumen = resumirAsistenciaS88(reuniones);
+    poner(`Service Year_${bloqueEntre}`, anio);
+    poner(`Service Year_${bloqueFin}`, anio);
+    [['ENTRE SEMANA', bloqueEntre], ['FIN DE SEMANA', bloqueFin]].forEach(([tipo, bloque]) => {
+        const promedios = [];
+        resumen[tipo].forEach((mes, i) => {
+            if (!mes.reuniones) return;
+            const promedio = Math.round(mes.total / mes.reuniones);
+            promedios.push(promedio);
+            poner(`${bloque}-Meeting_${i + 1}`, mes.reuniones);
+            poner(`${bloque}-Attendance_${i + 1}`, mes.total);
+            poner(`${bloque}-Average_${i + 1}`, promedio);
+        });
+        // "Promedio de asistencia mensual": la media de los promedios de los meses con datos
+        if (promedios.length) poner(`${bloque}-Average_Total`, Math.round(promedios.reduce((a, b) => a + b, 0) / promedios.length));
+    });
+    return resumen;
+}
+
 async function descargarReporteAsistencia() {
-    const anio = getAnio();
-    Swal.fire({ title: 'Generando Reporte...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    const anio = Number(getAnio());
+    Swal.fire({ title: 'Generando el S-88...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
     try {
-        const res = await fetch(`/api/reuniones?anio_servicio=${anio}`);
-        const reuniones = await res.json();
-
-        if (reuniones.length === 0) {
-            Swal.fire('Vacío', 'No hay datos de reuniones registrados para este año.', 'info');
+        const traerAnio = async (a) => {
+            try { const res = await fetch(`/api/reuniones?anio_servicio=${a}`); return res.ok ? await res.json() : []; }
+            catch (e) { return []; }
+        };
+        const delAnio = await traerAnio(anio);
+        if (!delAnio.length) {
+            Swal.fire('Vacío', `No hay datos de reuniones registrados para el año ${anio}.`, 'info');
             return;
         }
 
-        // 1. Calcular las matemáticas para los promedios anuales
-        let semanasEntre = 0; let semanasFin = 0;
-        let totalEntrePres = 0; let totalEntreZoom = 0;
-        let totalFinPres = 0; let totalFinZoom = 0;
+        // La hoja tiene sitio para dos años de servicio. Se acompaña con el año vecino que tenga
+        // datos y se colocan en orden, el más antiguo a la izquierda, como en la hoja impresa.
+        const anterior = await traerAnio(anio - 1);
+        let columnas = [{ anio, reuniones: delAnio }];
+        if (anterior.length) {
+            columnas = [{ anio: anio - 1, reuniones: anterior }, ...columnas];
+        } else {
+            const siguiente = await traerAnio(anio + 1);
+            if (siguiente.length) columnas = [...columnas, { anio: anio + 1, reuniones: siguiente }];
+        }
 
-        let mesesMap = {};
-        reuniones.forEach(r => {
-            const key = `${r.mes}-${r.tipo}`;
-            if (!mesesMap[key]) mesesMap[key] = { semanas: 0 };
-            
-            const s1 = parseInt(r.sem1) || 0; const s2 = parseInt(r.sem2) || 0; 
-            const s3 = parseInt(r.sem3) || 0; const s4 = parseInt(r.sem4) || 0; 
-            const s5 = parseInt(r.sem5) || 0;
-            const suma = s1 + s2 + s3 + s4 + s5;
-            
-            let weeks = 0;
-            if (s1 > 0) weeks++; if (s2 > 0) weeks++; if (s3 > 0) weeks++; 
-            if (s4 > 0) weeks++; if (s5 > 0) weeks++;
-            
-            if (weeks > mesesMap[key].semanas) mesesMap[key].semanas = weeks;
+        const { PDFDocument } = PDFLib;
+        const pdfDoc = await PDFDocument.load(await obtenerPlantillaS88());
+        const form = pdfDoc.getForm();
+        columnas.forEach((col, n) => escribirAnioEnS88(form, n + 1, n + 3, col.anio, col.reuniones));
+        form.flatten();
 
-            if (r.tipo === 'ENTRE SEMANA') {
-                if (r.modalidad === 'PRESENCIAL') totalEntrePres += suma;
-                if (r.modalidad === 'ZOOM') totalEntreZoom += suma;
-            } else {
-                if (r.modalidad === 'PRESENCIAL') totalFinPres += suma;
-                if (r.modalidad === 'ZOOM') totalFinZoom += suma;
-            }
-        });
-
-        // Sumamos las semanas reales que tuvo el año por cada tipo de reunión
-        Object.keys(mesesMap).forEach(key => {
-            if (key.includes('ENTRE SEMANA')) semanasEntre += mesesMap[key].semanas;
-            if (key.includes('FIN DE SEMANA')) semanasFin += mesesMap[key].semanas;
-        });
-
-        // Promedios Desglosados
-        const promEntrePres = semanasEntre > 0 ? Math.round(totalEntrePres / semanasEntre) : 0;
-        const promEntreZoom = semanasEntre > 0 ? Math.round(totalEntreZoom / semanasEntre) : 0;
-        const promEntreTot = promEntrePres + promEntreZoom;
-
-        const promFinPres = semanasFin > 0 ? Math.round(totalFinPres / semanasFin) : 0;
-        const promFinZoom = semanasFin > 0 ? Math.round(totalFinZoom / semanasFin) : 0;
-        const promFinTot = promFinPres + promFinZoom;
-
-        // Promedio Global Anual (La media de ambas reuniones)
-        const promGlobalPres = Math.round((promEntrePres + promFinPres) / 2);
-        const promGlobalZoom = Math.round((promEntreZoom + promFinZoom) / 2);
-        const promGlobalTot = promGlobalPres + promGlobalZoom;
-
-        // 2. Construir la Tabla de Todos los Registros
-        const tablaRegistros = [];
-        const ORDEN_MESES = ['SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE', 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO'];
-        
-        reuniones.sort((a, b) => {
-            const mA = ORDEN_MESES.indexOf(a.mes.toUpperCase());
-            const mB = ORDEN_MESES.indexOf(b.mes.toUpperCase());
-            if (mA !== mB) return mA - mB;
-            if (a.tipo !== b.tipo) return a.tipo.localeCompare(b.tipo);
-            return a.modalidad.localeCompare(b.modalidad);
-        });
-
-        reuniones.forEach(r => {
-            const s1 = parseInt(r.sem1) || 0; const s2 = parseInt(r.sem2) || 0; 
-            const s3 = parseInt(r.sem3) || 0; const s4 = parseInt(r.sem4) || 0; 
-            const s5 = parseInt(r.sem5) || 0;
-            const suma = s1 + s2 + s3 + s4 + s5;
-            
-            let weeks = 0;
-            if (s1 > 0) weeks++; if (s2 > 0) weeks++; if (s3 > 0) weeks++; 
-            if (s4 > 0) weeks++; if (s5 > 0) weeks++;
-            
-            const prom = weeks > 0 ? Math.round(suma / weeks) : 0;
-            
-            tablaRegistros.push([
-                r.mes, 
-                r.tipo === 'ENTRE SEMANA' ? 'Entre Sem' : 'Fin Sem', 
-                r.modalidad === 'PRESENCIAL' ? 'Pres' : 'Zoom', 
-                s1 || '-', s2 || '-', s3 || '-', s4 || '-', s5 || '-', 
-                prom
-            ]);
-        });
-
-        // 3. Dibujar el PDF
-        const { jsPDF } = window.jspdf; 
-        const doc = new jsPDF();
-        
-        let y = 15;
-        doc.setFontSize(14); doc.setFont("helvetica", "bold"); 
-        doc.text("REGISTROS DE ASISTENCIA A LAS REUNIONES", 105, y, null, null, "center"); y += 6;
-        
-        doc.setFontSize(10); doc.setFont("helvetica", "normal"); 
-        doc.text(`Año de Servicio: ${anio} | Generado: ${new Date().toLocaleDateString()}`, 105, y, null, null, "center"); y += 10;
-
-        // --- SECCIÓN ARRIBA: PROMEDIO ANUAL GLOBAL ---
-        doc.setFillColor(238, 242, 255); 
-        doc.rect(14, y, 182, 20, 'F');
-        
-        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(67, 56, 202);
-        doc.text("PROMEDIO ANUAL GLOBAL", 105, y + 6, null, null, "center");
-        
-        doc.setFontSize(10); doc.setTextColor(30, 41, 59);
-        doc.text(`Presencial: ${promGlobalPres}   |   Zoom: ${promGlobalZoom}   |   Total: ${promGlobalTot}`, 105, y + 14, null, null, "center");
-        y += 24;
-
-        // --- SECCIÓN ABAJO: DESGLOSE POR TIPO DE REUNIÓN ---
-        doc.setFillColor(241, 245, 249); 
-        doc.rect(14, y, 88, 22, 'F');
-        doc.rect(108, y, 88, 22, 'F');
-        
-        doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(37, 99, 235);
-        doc.text("ENTRE SEMANA", 58, y + 6, null, null, "center");
-        doc.text("FIN DE SEMANA", 152, y + 6, null, null, "center");
-        
-        doc.setFontSize(9); doc.setTextColor(71, 85, 105); doc.setFont("helvetica", "normal");
-        doc.text(`Presencial: ${promEntrePres}   |   Zoom: ${promEntreZoom}`, 58, y + 13, null, null, "center");
-        doc.text(`Total: ${promEntreTot}`, 58, y + 18, null, null, "center");
-
-        doc.text(`Presencial: ${promFinPres}   |   Zoom: ${promFinZoom}`, 152, y + 13, null, null, "center");
-        doc.text(`Total: ${promFinTot}`, 152, y + 18, null, null, "center");
-        
-        y += 28;
-
-        // --- TABLA DETALLADA: TODOS LOS REGISTROS ---
-        doc.autoTable({ 
-            startY: y, 
-            head: [['Mes', 'Reunión', 'Modalidad', 'S1', 'S2', 'S3', 'S4', 'S5', 'Promedio']], 
-            body: tablaRegistros, 
-            theme: 'grid', 
-            styles: { fontSize: 8, cellPadding: 2, halign: 'center', valign: 'middle' }, 
-            headStyles: { fillColor: [71, 85, 105] },
-            columnStyles: { 
-                0: { halign: 'left', fontStyle: 'bold' },
-                1: { halign: 'left' }
-            }
-        });
-
-        doc.save(`Registros_Asistencia_${anio}.pdf`);
+        const bytes = await pdfDoc.save();
+        const nombre = columnas.length > 1
+            ? `S-88_Asistencia_${columnas[0].anio}-${columnas[1].anio}.pdf`
+            : `S-88_Asistencia_${anio}.pdf`;
         Swal.close();
+        await entregarArchivo(new Blob([bytes], { type: 'application/pdf' }), nombre, 'Registro de asistencia listo');
 
     } catch (error) {
         console.error(error);
-        Swal.fire('Error', 'No se pudo generar el reporte.', 'error');
+        Swal.fire('Error', 'No se pudo generar el reporte. ' + (error.message || ''), 'error');
     }
 }
 
