@@ -123,24 +123,30 @@ async function iniciarRellenadoTarjeta(id) {
 
 async function ejecutarProcesoModificacion() {
     if (!publicadorIdSeleccionado) return;
+
+    // 0. Primero se pregunta el año: uno solo o todos (una hoja por año)
+    const elegido = await elegirAnioTarjetas('Descargar tarjeta S-21');
+    if (!elegido) return;   // canceló
+    const todosLosAnios = elegido === 'todos';
     Swal.fire({ title: 'Generando PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     
     try {
         // 1. Pedimos los datos al servidor
-        const res = await fetch(`/api/publicador/${publicadorIdSeleccionado}/tarjeta?anio_servicio=${getAnio()}`); 
+        const res = await fetch(`/api/publicador/${publicadorIdSeleccionado}/tarjeta?anio_servicio=${encodeURIComponent(elegido)}`); 
         const data = await res.json(); 
         
         // 2. Cargamos la plantilla S-21 en blanco incluida en el proyecto
         const plantillaBuffer = await obtenerPlantillaS21();
         
-        // 3. Llenamos usando la función maestra actualizada
-        const pdfBytes = await rellenarPlantillaPersonalizada(plantillaBuffer, data, data.publicador); 
+        // 3. Llenamos una hoja por cada año pedido
+        const anios = todosLosAnios ? aniosConInformes(data.informes, await aniosDeTarjetas()) : [elegido];
+        const pdfBytes = await tarjetaPorAnios(plantillaBuffer, data.publicador, data.informes, anios); 
         
         // 4. Descarga segura mediante Blob (Crea un archivo nuevo)
         const blob = new Blob([pdfBytes], { type: "application/pdf" });
         const nombreSeguro = (data.publicador.nombre || "S21").replace(/[^a-zA-Z0-9]/g, '_');
         Swal.close();
-        await entregarArchivo(blob, `S21_${nombreSeguro}_${getAnio()}.pdf`, 'Tarjeta S-21 lista');
+        await entregarArchivo(blob, `S21_${nombreSeguro}_${todosLosAnios ? 'Todos_los_anios' : elegido}.pdf`, 'Tarjeta S-21 lista');
         if (!esMovil()) Toast.fire({ icon: 'success', title: 'Tarjeta Descargada' });
         
     } catch (error) { 

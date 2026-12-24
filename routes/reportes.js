@@ -101,11 +101,26 @@ router.get('/api/reportes/totales-s21', async (req, res) => {
     }
 });
 
-// Todas las tarjetas S-21 de un año en una sola consulta (descarga masiva en ZIP)
+// Los años de servicio que ya tienen informes, para elegir qué tarjetas descargar
+router.get('/api/tarjetas/anios', async (req, res) => {
+    try {
+        const [filas] = await pool.query('SELECT DISTINCT anio_servicio FROM informes ORDER BY anio_servicio DESC');
+        res.json(filas.map(f => Number(f.anio_servicio)).filter(Boolean));
+    } catch (error) { res.status(500).json({ error: msgErr(error) }); }
+});
+
+// Campos del informe que necesita la tarjeta S-21 (anio_servicio incluido: con "todos" hay una hoja por año)
+const CAMPOS_TARJETA = 'anio_servicio, mes, horas, credito_hrs, cursos, comentarios, priv3, predico';
+
+// Todas las tarjetas S-21 en una sola consulta (descarga masiva en ZIP).
+// anio_servicio = "todos" trae el historial completo; si no, solo ese año.
 router.get('/api/tarjetas', async (req, res) => {
     try {
+        const anio = req.query.anio_servicio;
         const [pubs] = await pool.query('SELECT * FROM publicadores ORDER BY grupo ASC, nombre ASC');
-        const [inf] = await pool.query('SELECT publicador_id, mes, horas, credito_hrs, cursos, comentarios, priv3, predico FROM informes WHERE anio_servicio = ?', [req.query.anio_servicio]);
+        const [inf] = anio === 'todos'
+            ? await pool.query(`SELECT publicador_id, ${CAMPOS_TARJETA} FROM informes`)
+            : await pool.query(`SELECT publicador_id, ${CAMPOS_TARJETA} FROM informes WHERE anio_servicio = ?`, [anio]);
         const porPub = new Map();
         inf.forEach(i => { if (!porPub.has(i.publicador_id)) porPub.set(i.publicador_id, []); porPub.get(i.publicador_id).push(i); });
         res.json(pubs.map(p => ({ publicador: p, informes: porPub.get(p.id) || [] })));
@@ -118,7 +133,9 @@ router.get('/api/publicador/:id/tarjeta', async (req, res) => {
         const [pub] = await pool.query("SELECT * FROM publicadores WHERE id = ?", [id]);
         if (pub.length === 0) return res.status(404).json({ error: "No encontrado" });
         if (!req.user.global && pub[0].grupo != req.user.grupo) return res.status(403).json({ error: "Acceso denegado." });
-        const [informes] = await pool.query("SELECT mes, horas, credito_hrs, cursos, comentarios, priv3, predico FROM informes WHERE publicador_id = ? AND anio_servicio = ?", [id, anio_servicio]);
+        const [informes] = anio_servicio === 'todos'
+            ? await pool.query(`SELECT ${CAMPOS_TARJETA} FROM informes WHERE publicador_id = ?`, [id])
+            : await pool.query(`SELECT ${CAMPOS_TARJETA} FROM informes WHERE publicador_id = ? AND anio_servicio = ?`, [id, anio_servicio]);
         res.json({ publicador: pub[0], informes: informes });
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });

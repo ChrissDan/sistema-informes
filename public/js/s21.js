@@ -30,33 +30,93 @@ function recortarATarjeta(pdfDoc) {
     }
 }
 
+// --- ELEGIR EL AÑO ANTES DE DESCARGAR ---
+// Antes bajaba siempre el año del selector de arriba. Ahora se pregunta: un año suelto o todos.
+async function aniosDeTarjetas() {
+    let conInformes = [];
+    try { const r = await fetch('/api/tarjetas/anios'); if (r.ok) conInformes = await r.json(); } catch (e) {}
+    // Se suman los del selector de arriba por si un año todavía no tiene informes
+    const delSelector = [...document.querySelectorAll('#globalAnioSelect option')].map(o => Number(o.value));
+    return [...new Set([...conInformes.map(Number), ...delSelector])].filter(Boolean).sort((a, b) => b - a);
+}
+
+// Devuelve el año elegido, 'todos', o null si la persona cancela
+async function elegirAnioTarjetas(titulo) {
+    const opciones = new Map();   // un Map, no un objeto: así "Todos los años" queda primero
+    opciones.set('todos', 'Todos los años');
+    (await aniosDeTarjetas()).forEach(a => opciones.set(String(a), `Año ${a}`));
+    const { value } = await Swal.fire({
+        title: titulo,
+        text: 'Con "Todos los años" la tarjeta lleva una hoja por cada año.',
+        input: 'select',
+        inputOptions: opciones,
+        inputValue: String(getAnio()),
+        showCancelButton: true,
+        confirmButtonText: '<i class="fa-solid fa-download"></i> Descargar',
+        cancelButtonText: 'Cancelar'
+    });
+    return value || null;
+}
+
+// Los años en los que esta persona informó algo; si nunca informó, una sola hoja con el año más reciente
+function aniosConInformes(informes, aniosPosibles) {
+    const suyos = [...new Set((informes || []).map(i => Number(i.anio_servicio)).filter(Boolean))].sort((a, b) => a - b);
+    return suyos.length ? suyos : [Number(aniosPosibles[0]) || Number(getAnio())];
+}
+
+// Una tarjeta con una hoja por año: se arma cada año por separado y se pegan en un solo PDF
+async function tarjetaPorAnios(plantillaBuffer, pub, informes, anios) {
+    if (anios.length === 1) return await rellenarPlantillaPersonalizada(plantillaBuffer, { informes }, pub, anios[0]);
+    const { PDFDocument } = PDFLib;
+    const libro = await PDFDocument.create();
+    for (const anio of anios) {
+        const delAnio = (informes || []).filter(i => String(i.anio_servicio) === String(anio));
+        const hoja = await PDFDocument.load(await rellenarPlantillaPersonalizada(plantillaBuffer, { informes: delAnio }, pub, anio));
+        const [pagina] = await libro.copyPages(hoja, [0]);   // copiar la página conserva su tamaño recortado
+        libro.addPage(pagina);
+    }
+    return await libro.save();
+}
+
 // --- GENERACIÓN MASIVA DE TARJETAS S-21 EN ZIP ---
 async function generarTarjetasMasivasZIP() {
     try {
+        const elegido = await elegirAnioTarjetas('Descargar tarjetas S-21');
+        if (!elegido) return;   // canceló
+        const aniosPosibles = await aniosDeTarjetas();
         const plantillaBuffer = await obtenerPlantillaS21();
 
-        Swal.fire({ 
-            title: 'Generando Tarjetas...', 
-            html: 'Procesando historial y organizando en carpetas.<br><b>No cierres esta ventana.</b>', 
-            allowOutsideClick: false, 
-            didOpen: () => Swal.showLoading() 
+        Swal.fire({
+            title: 'Generando Tarjetas...',
+            html: 'Procesando historial y organizando en carpetas.<br><b id="tarjetasAvance">Preparando…</b><br>No cierres esta ventana.',
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading()
         });
 
-        const zip = new JSZip(); 
-        const anio = getAnio();
+        const zip = new JSZip();
+        const todosLosAnios = elegido === 'todos';
 
-        // Una sola petición trae a todos los publicadores con sus informes del año (antes eran N peticiones, una por publicador)
-        const resTarjetas = await fetch(`/api/tarjetas?anio_servicio=${anio}`);
+        // Una sola petición trae a todos los publicadores con sus informes (antes eran N peticiones, una por publicador)
+        const resTarjetas = await fetch(`/api/tarjetas?anio_servicio=${encodeURIComponent(elegido)}`);
         if (!resTarjetas.ok) throw new Error('No se pudieron obtener los datos de las tarjetas');
         const tarjetas = await resTarjetas.json();
         const nombresUsados = new Set();
+        // Con todos los años son varias hojas por persona y tarda un buen rato: se va contando en pantalla
+        const aHacer = tarjetas.filter(t => t.publicador.activo || t.informes.length > 0).length;
+        let hechas = 0;
 
         for (const item of tarjetas) {
-            const pub = item.publicador; const dataHist = item;
-            // activos e inactivos: los inactivos solo se incluyen si tienen informes en el año
+            const pub = item.publicador;
+            // activos e inactivos: los inactivos solo se incluyen si tienen informes
             if (!pub.activo && item.informes.length === 0) continue;
 
-            const pdfBytes = await rellenarPlantillaPersonalizada(plantillaBuffer, dataHist, pub);
+            hechas++;
+            const avance = document.getElementById('tarjetasAvance');
+            if (avance) avance.textContent = `Tarjeta ${hechas} de ${aHacer}`;
+            await new Promise(r => setTimeout(r, 0));   // deja que la pantalla se refresque antes de la siguiente
+
+            const anios = todosLosAnios ? aniosConInformes(item.informes, aniosPosibles) : [elegido];
+            const pdfBytes = await tarjetaPorAnios(plantillaBuffer, pub, item.informes, anios);
             
             let nombreSeguro = (pub.nombre || 'SinNombre').replace(/[^a-zA-Z0-9]/g, '_');
             const nombreCarpeta = `Grupo ${pub.grupo}`; // subcarpeta por grupo
@@ -67,7 +127,7 @@ async function generarTarjetasMasivasZIP() {
 
         const contenidoZip = await zip.generateAsync({ type: 'blob' });
         Swal.close();
-        const nombreZip = `Tarjetas_S21_${anio}.zip`;
+        const nombreZip = `Tarjetas_S21_${todosLosAnios ? 'Todos_los_anios' : elegido}.zip`;
         if (esMovil()) await entregarArchivo(contenidoZip, nombreZip, 'Tarjetas S-21 listas');
         else { descargarBlob(contenidoZip, nombreZip); Swal.fire('¡Éxito!', 'Las tarjetas han sido organizadas por grupos y descargadas.', 'success'); }
 
@@ -77,7 +137,7 @@ async function generarTarjetasMasivasZIP() {
     }
 }
 
-async function rellenarPlantillaPersonalizada(plantillaBuffer, dataHistorial, pub) {
+async function rellenarPlantillaPersonalizada(plantillaBuffer, dataHistorial, pub, anioHoja) {
     const { PDFDocument } = PDFLib; 
     const pdfDoc = await PDFDocument.load(plantillaBuffer); 
     const form = pdfDoc.getForm();
@@ -116,8 +176,8 @@ async function rellenarPlantillaPersonalizada(plantillaBuffer, dataHistorial, pu
     if (privsS21.includes('Precursor especial')) safeCheck('900_11_CheckBox', true);
     if (privsS21.includes('Misionero que sirve en el campo')) safeCheck('900_12_CheckBox', true);
 
-    // Año de servicio
-    safeSetText('900_13_Text_C_SanSerif', getAnio().toString());
+    // Año de servicio (el de la hoja; con "todos los años" cada hoja lleva el suyo)
+    safeSetText('900_13_Text_C_SanSerif', String(anioHoja || getAnio()));
 
     // --- INFORMES MENSUALES ---
     const mapaMeses = { 'septiembre': 20, 'octubre': 21, 'noviembre': 22, 'diciembre': 23, 'enero': 24, 'febrero': 25, 'marzo': 26, 'abril': 27, 'mayo': 28, 'junio': 29, 'julio': 30, 'agosto': 31 };

@@ -233,6 +233,8 @@ input:checked + .slider { background-color: #000; }
 .swal2-styled.swal2-confirm { background: #000 !important; border: 1px solid #000 !important; }
 .swal2-styled.swal2-cancel { background: #fff !important; color: #171717 !important; border: 1px solid var(--border-strong) !important; }
 .swal2-toast { border: 1px solid var(--border); border-radius: 10px !important; box-shadow: var(--shadow-md) !important; }
+/* El desplegable de los avisos (elegir el año de las tarjetas) se salía de la caja en el celular */
+.swal2-select { width: calc(100% - 4em) !important; max-width: calc(100% - 4em) !important; box-sizing: border-box; min-height: 44px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 10px; font-family: inherit; font-size: 16px; background: #fff; color: #171717; }
 
 /* ==========================================================================
    LOGIN
@@ -482,6 +484,7 @@ html[data-theme="dark"] #listaMesesCerrados span { color: #ededed !important; }
 html[data-theme="dark"] .swal2-popup { background: #0a0a0a !important; border-color: var(--border) !important; color: #ededed !important; }
 html[data-theme="dark"] .swal2-title { color: #ededed !important; }
 html[data-theme="dark"] .swal2-html-container { color: #a1a1a1 !important; }
+html[data-theme="dark"] .swal2-select { background: #0a0a0a; color: #ededed; border-color: var(--border); }
 html[data-theme="dark"] .swal2-styled.swal2-confirm { background: #ededed !important; color: #000 !important; border-color: #ededed !important; }
 html[data-theme="dark"] .swal2-styled.swal2-cancel { background: #111 !important; color: #ededed !important; border-color: var(--border-strong) !important; }
 html[data-theme="dark"] .swal2-toast { background: #111 !important; border-color: var(--border) !important; }
