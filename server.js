@@ -33,6 +33,7 @@ app.use(require('./routes/informes'));
 app.use(require('./routes/reportes'));       // reportes, totales S-21 y tarjetas
 app.use(require('./routes/reuniones'));
 app.use(require('./routes/territorios'));    // catálogo, conductores, turnos, bitácora y S-13
+app.use(require('./routes/repartos'));       // reparto de territorios por conductor, con plazo
 app.use(require('./routes/programas'));      // programa del servicio del campo (uno por tipo)
 app.use(require('./routes/usuarios'));
 app.use(require('./routes/servicio'));       // mi informe, horas, revisitas, estudios y no en casa

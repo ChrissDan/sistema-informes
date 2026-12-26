@@ -81,6 +81,7 @@ async function iniciarVistaPrograma() {
     poblarPuntosReunionDatalist();
     poblarSelectoresPrograma();
     await cargarProgramasGuardados();
+    if (typeof cargarRepartos === 'function' && !cacheRepartos.length) await cargarRepartos();
 
     if (!permitido('territorios.editar')) document.querySelectorAll('#subview-terr-programa .prog-edit-only').forEach(el => { el.style.display = 'none'; });
 
@@ -121,12 +122,32 @@ function poblarSelectoresPrograma() {
     if (selCond) {
         selCond.innerHTML = '<option value="">-- En blanco / Sin asignar --</option>' +
             cacheConductores.filter(c => c.activo !== 0).map(c => `<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join('');
-        // El teléfono se completa solo con el del directorio (se puede cambiar a mano)
+        // El teléfono se completa solo con el del directorio (se puede cambiar a mano),
+        // y los territorios con los que ese conductor tiene en el reparto vigente
         selCond.onchange = () => {
             const telEl = document.getElementById('progConductorTel');
             if (telEl) telEl.value = telefonoDeConductor(selCond.value);
+            ponerTerritoriosDelReparto(selCond.value);
         };
     }
+}
+
+// Los territorios que el conductor tiene entregados y sin terminar se ponen solos en la fila:
+// es justo lo que le toca esta ronda, y evita escribir uno que lleva otro conductor.
+function ponerTerritoriosDelReparto(nombre) {
+    const aviso = document.getElementById('progRepartoAviso');
+    if (aviso) aviso.textContent = '';
+    if (!nombre || typeof territoriosDelConductor !== 'function') return;
+    const suyos = territoriosDelConductor(nombre);
+    if (!suyos.length) return;
+    ['progTerritorio', 'progTerritorio2', 'progTerritorio3'].forEach((id, i) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const valor = suyos[i] || '';
+        sel.value = [...sel.options].some(o => o.value === valor) ? valor : '';
+    });
+    if (typeof cargarManzanasProgramaSelect === 'function') cargarManzanasProgramaSelect();
+    if (aviso) aviso.innerHTML = `<i class="fa-solid fa-hand-holding-hand"></i> Del reparto vigente le quedan por terminar: <strong>${suyos.map(n => 'T-' + esc(n)).join(', ')}</strong>`;
 }
 
 function alCambiarTurnoPrograma() {

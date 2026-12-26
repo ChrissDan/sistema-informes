@@ -79,6 +79,7 @@
                     <li data-mod="terr-catalogo"><a onclick="showView('terr-catalogo'); toggleSidebar(false)" id="nav-terr-catalogo"><i class="fa-solid fa-layer-group"></i> <span>Territorios</span></a></li>
                     <li data-mod="terr-conductores"><a onclick="showView('terr-conductores'); toggleSidebar(false)" id="nav-terr-conductores"><i class="fa-solid fa-user-tie"></i> <span>Conductores</span></a></li>
                     <li data-mod="terr-turnos"><a onclick="showView('terr-turnos'); toggleSidebar(false)" id="nav-terr-turnos"><i class="fa-solid fa-clock"></i> <span>Turnos</span></a></li>
+                    <li data-mod="terr-reparto"><a onclick="showView('terr-reparto'); toggleSidebar(false)" id="nav-terr-reparto"><i class="fa-solid fa-hand-holding-hand"></i> <span>Reparto</span></a></li>
                     <li data-mod="terr-programa"><a onclick="showView('terr-programa'); toggleSidebar(false)" id="nav-terr-programa"><i class="fa-solid fa-calendar-check"></i> <span>Programa</span></a></li>
                 </ul>
             </li>
@@ -738,19 +739,32 @@
                     </div>
                 </div>
 
-                <!-- SUB-VISTA 5: PROGRAMA DEL SERVICIO DEL CAMPO (se guarda un programa por tipo de reunión) -->
-                <div id="subview-terr-programa" class="terr-subview">
+                <!-- SUB-VISTA: REPARTO DE TERRITORIOS (quién lleva qué y hasta cuándo) -->
+                <div id="subview-terr-reparto" class="terr-subview">
                     <div class="card">
                         <div class="card-header-flex">
                             <div>
-                                <h3><i class="fa-solid fa-calendar-week"></i> Estado de la Última Semana y Asistente del Programa de Predicación</h3>
-                                <div id="subtituloSemanaTerritorios" style="font-size:0.78rem; color:#71717a; margin-top:3px;">Cargando resumen semanal...</div>
+                                <h3><i class="fa-solid fa-hand-holding-hand"></i> Reparto de Territorios</h3>
+                                <div id="repSubtitulo" class="rep-sub">Cargando el reparto...</div>
                             </div>
+                            <button type="button" class="btn-add-new" id="btnNuevoReparto" data-perm="territorios.crear" onclick="abrirModal('reparto')">
+                                <i class="fa-solid fa-plus"></i> Nuevo reparto
+                            </button>
                         </div>
-
-                        <div id="panelPlanificadorTerritorios" class="terr-planner-layout"></div>
+                        <div id="repBorrador"></div>
+                        <div id="repTablero"></div>
                     </div>
 
+                    <div class="card">
+                        <div class="card-header-flex">
+                            <h3><i class="fa-solid fa-clock-rotate-left"></i> Repartos anteriores</h3>
+                        </div>
+                        <div id="repHistorial"></div>
+                    </div>
+                </div>
+
+                <!-- SUB-VISTA 5: PROGRAMA DEL SERVICIO DEL CAMPO (se guarda un programa por tipo de reunión) -->
+                <div id="subview-terr-programa" class="terr-subview">
                     <div class="card">
                         <div class="card-header-flex">
                             <h3><i class="fa-solid fa-calendar-check"></i> Programa del Servicio del Campo</h3>
@@ -871,6 +885,7 @@
                                     <select id="progConductor"></select>
                                     <input type="text" id="progConductorTel" placeholder="Teléfono (9 dígitos)" data-telefono maxlength="9" inputmode="numeric">
                                 </div>
+                                <div id="progRepartoAviso" class="prog-reparto-aviso"></div>
                             </div>
 
                             <div class="col-span-2 prog-edit-only" style="display:flex; flex-direction:row; gap:8px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
@@ -1590,6 +1605,48 @@
             </div>
         </form>
 
+        <!-- FORMULARIO: ARMAR UN REPARTO DE TERRITORIOS -->
+        <form id="formReparto" class="form-layout">
+            <div class="col-span-2 form-section-title">
+                <i class="fa-solid fa-calendar-day"></i> Cuándo se entrega y hasta cuándo
+            </div>
+            <div class="col-span-1">
+                <label>Fecha de entrega</label>
+                <input type="date" name="fecha_entrega" id="repFechaEntrega" required>
+            </div>
+            <div class="col-span-1">
+                <label>Plazo para terminarlos</label>
+                <select name="plazo_dias" id="repPlazo">
+                    <option value="15">15 días</option>
+                    <option value="30" selected>1 mes (30 días)</option>
+                    <option value="45">45 días</option>
+                    <option value="60">2 meses (60 días)</option>
+                </select>
+            </div>
+            <div class="col-span-2">
+                <label>Nota <span class="label-hint">(Opcional)</span></label>
+                <input name="nota" id="repNota" maxlength="200" placeholder="Ej: reparto de enero">
+            </div>
+
+            <div class="col-span-2 form-section-title" style="justify-content:space-between; flex-wrap:wrap;">
+                <span><i class="fa-solid fa-user-tie"></i> Quiénes entran y cuántos lleva cada uno</span>
+                <span class="rep-acciones-cond">
+                    <button type="button" class="btn-cancel rep-mini" onclick="marcarTodosConductoresReparto(true)">Todos</button>
+                    <button type="button" class="btn-cancel rep-mini" onclick="marcarTodosConductoresReparto(false)">Ninguno</button>
+                </span>
+            </div>
+            <div class="col-span-2">
+                <div class="rep-cond-cab"><span></span><span>Conductor</span><span>Territorios</span></div>
+                <div id="repListaConductores"></div>
+            </div>
+
+            <div class="col-span-2 form-submit-row">
+                <button type="submit" class="btn-primary" style="width:100%">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Ver propuesta
+                </button>
+            </div>
+        </form>
+
         <!-- FORMULARIO: REGISTRAR / EDITAR BITÁCORA DE TERRITORIO -->
         <form id="formBitacora" class="form-layout">
             <input type="hidden" name="id" id="bitacoraId">
@@ -1719,6 +1776,7 @@
     <script src="js/servicio.js" defer></script>
     <script src="js/territorios-catalogo.js" defer></script>
     <script src="js/territorios-detalle.js" defer></script>
+    <script src="js/territorios-reparto.js" defer></script>
     <script src="js/programa-predicacion.js" defer></script>
     <script src="js/territorios-bitacora.js" defer></script>
     <script src="js/bitacora-excel.js" defer></script>

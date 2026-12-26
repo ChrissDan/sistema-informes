@@ -141,7 +141,6 @@ async function cargarBitacoraTerritorios() {
         cacheBitacoraTerr = await res.json();
         poblarOpcionesFiltrosBitacora();
         renderTablaBitacoraFiltrada();
-        renderGraficaTerritorios();
     } catch (e) { console.error(e); }
 }
 
