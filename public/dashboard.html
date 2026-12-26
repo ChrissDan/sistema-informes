@@ -1353,13 +1353,11 @@
                 <label>Dirección <span class="label-hint">(Opcional)</span></label>
                 <input name="direccion" maxlength="200" autocomplete="off" placeholder="Ej: Jr. Lima 123, Umachiri">
             </div>
-            <div class="col-span-1 pub-contacto">
-                <label>Familiar de contacto <span class="label-hint">(Opcional)</span></label>
-                <input name="contacto_nombre" maxlength="200" autocomplete="off" placeholder="Ej: María Pérez / Juan Pérez">
-            </div>
-            <div class="col-span-1 pub-contacto">
-                <label>Parentesco <span class="label-hint">(Opcional)</span></label>
-                <input name="contacto_parentesco" maxlength="60" autocomplete="off" list="listaParentescos" placeholder="Ej: Esposa / Hijo">
+            <div class="col-span-2 pub-contacto">
+                <label>Familiares de contacto <span class="label-hint">(Opcional)</span></label>
+                <div class="pub-contactos-cab"><span>Nombre</span><span>Parentesco</span><span>Celular</span><span></span></div>
+                <div id="pubContactosLista"></div>
+                <button type="button" class="btn-cancel pub-contacto-add" onclick="agregarFilaContacto()"><i class="fa-solid fa-plus"></i> Añadir familiar</button>
                 <datalist id="listaParentescos">
                     <option value="Esposo"></option>
                     <option value="Esposa"></option>
@@ -1376,10 +1374,6 @@
                     <option value="Amigo"></option>
                     <option value="Amiga"></option>
                 </datalist>
-            </div>
-            <div class="col-span-1 pub-contacto">
-                <label>Celular del familiar <span class="label-hint">(Opcional)</span></label>
-                <input name="contacto_telefono" maxlength="60" autocomplete="off" title="Puedes poner varios números separados por / o por comas" placeholder="Ej: 956713954 / 949322696">
             </div>
 
             <div class="col-span-2 form-section-title">

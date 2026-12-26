@@ -2027,3 +2027,51 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
 .pub-contacto-btn.abierto .pub-contacto-flecha {
     transform: rotate(180deg);
 }
+
+/* Familiares de contacto: una fila por persona (nombre, parentesco, celular y el botón de quitar) */
+.pub-contactos-cab,
+.pub-contacto-fila {
+    display: grid;
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 38px;
+    gap: 8px;
+    align-items: center;
+}
+.pub-contactos-cab {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #71717a;
+    padding: 0 2px 2px;
+}
+.pub-contacto-fila {
+    margin-bottom: 8px;
+}
+.pub-contacto-vacia {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    padding: 6px 2px 10px;
+}
+.pub-contacto-add {
+    width: 100%;
+    margin-top: 2px;
+}
+.pub-contacto-quitar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+}
+@media (max-width: 600px) {
+    /* En el teléfono cada familiar se apila y el botón de quitar va al lado del celular */
+    .pub-contactos-cab { display: none; }
+    .pub-contacto-fila {
+        grid-template-columns: minmax(0, 1fr) 38px;
+        gap: 6px;
+        padding: 10px;
+        margin-bottom: 10px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+    .pub-contacto-fila .c-nombre,
+    .pub-contacto-fila .c-parentesco { grid-column: 1 / -1; }
+}

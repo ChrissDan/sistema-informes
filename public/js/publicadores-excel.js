@@ -9,11 +9,13 @@ const PE_COLUMNAS = [
     { titulo: 'Nombres y Apellidos', ancho: 38, campo: (p) => String(p.nombre || '') },
     { titulo: 'Celular', ancho: 12, centrado: true, campo: (p) => String(p.telefono || '') },
     { titulo: 'Dirección', ancho: 30, campo: (p) => String(p.direccion || '') },
-    { titulo: 'Familiar de Contacto', ancho: 46, campo: (p) => String(p.contacto_nombre || '') },
-    { titulo: 'Parentesco', ancho: 16, centrado: true, campo: (p) => String(p.contacto_parentesco || '') },
-    { titulo: 'Celular Familiar', ancho: 22, centrado: true, campo: (p) => String(p.contacto_telefono || '') }
+    // Los familiares son filas aparte; en la hoja se juntan con " / ", como en la lista impresa
+    { titulo: 'Familiar de Contacto', ancho: 46, campo: (p) => unirContactos(p, 'nombre') },
+    { titulo: 'Parentesco', ancho: 16, centrado: true, campo: (p) => unirContactos(p, 'parentesco') },
+    { titulo: 'Celular Familiar', ancho: 22, centrado: true, campo: (p) => unirContactos(p, 'telefono') }
 ];
 const PE_BORDE = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+const unirContactos = (p, campo) => ((p && p.contactos) || []).map(c => String(c[campo] || '')).join(' / ');
 
 // Los publicadores que se exportan: todos los que el usuario puede ver, ordenados por grupo y nombre
 async function peTraerPublicadores() {

@@ -35,15 +35,56 @@ async function toggleEstado(id, nuevoEstado, checkbox) { const accionTexto = nue
 
 // --- DATOS DE CONTACTO: OCULTOS HASTA QUE SE PIDEN ---
 // Los campos están en el formulario pero apagados por CSS; el botón enciende la clase del formulario.
-const CAMPOS_CONTACTO = ['direccion', 'contacto_nombre', 'contacto_parentesco', 'contacto_telefono'];
+// Los familiares van en filas: cada una tiene nombre, parentesco y celular
+function filaContactoHTML(c) {
+    const v = (t) => esc(t || '');
+    return `<div class="pub-contacto-fila">
+        <input class="c-nombre" maxlength="150" autocomplete="off" placeholder="Nombre del familiar" value="${v(c && c.nombre)}">
+        <input class="c-parentesco" maxlength="40" autocomplete="off" list="listaParentescos" placeholder="Parentesco" value="${v(c && c.parentesco)}">
+        <input class="c-telefono" maxlength="30" autocomplete="off" placeholder="Celular" value="${v(c && c.telefono)}">
+        <button type="button" class="btn-action btn-del pub-contacto-quitar" onclick="quitarFilaContacto(this)" title="Quitar este familiar"><i class="fa-solid fa-trash-can"></i></button>
+    </div>`;
+}
+function pintarContactos(lista) {
+    const caja = document.getElementById('pubContactosLista');
+    if (!caja) return;
+    caja.innerHTML = (lista && lista.length) ? lista.map(filaContactoHTML).join('')
+        : '<div class="pub-contacto-vacia">Todavía no hay ningún familiar anotado.</div>';
+    contactoSoloLectura();
+}
+function agregarFilaContacto() {
+    const caja = document.getElementById('pubContactosLista');
+    if (!caja) return;
+    const vacia = caja.querySelector('.pub-contacto-vacia');
+    if (vacia) vacia.remove();
+    caja.insertAdjacentHTML('beforeend', filaContactoHTML(null));
+    contactoSoloLectura();
+    const ultima = caja.lastElementChild.querySelector('.c-nombre');
+    if (ultima) ultima.focus();
+}
+function quitarFilaContacto(boton) {
+    const caja = document.getElementById('pubContactosLista');
+    boton.closest('.pub-contacto-fila').remove();
+    if (caja && !caja.querySelector('.pub-contacto-fila')) pintarContactos([]);
+    avisarContactoPub(leerFormularioPub());
+}
+// Lo que hay escrito ahora mismo en las filas (se descartan las que no tienen nombre ni celular)
+function leerContactos() {
+    return [...document.querySelectorAll('#pubContactosLista .pub-contacto-fila')].map(f => ({
+        nombre: f.querySelector('.c-nombre').value.trim(),
+        parentesco: f.querySelector('.c-parentesco').value.trim(),
+        telefono: f.querySelector('.c-telefono').value.trim()
+    })).filter(c => c.nombre || c.telefono);
+}
+const leerFormularioPub = () => ({ direccion: (document.querySelector('#formPublicador [name="direccion"]') || {}).value || '', contactos: leerContactos() });
 
 // "Solo ve" muestra los datos pero no deja cambiarlos; el servidor tampoco los acepta
 function contactoSoloLectura() {
     const soloVe = nivel('publicadores.contacto') === 'V';
-    CAMPOS_CONTACTO.forEach(c => {
-        const el = document.querySelector(`#formPublicador [name="${c}"]`);
-        if (el) { el.readOnly = soloVe; el.title = soloVe ? 'Tu perfil solo permite ver estos datos' : ''; }
-    });
+    const dir = document.querySelector('#formPublicador [name="direccion"]');
+    if (dir) { dir.readOnly = soloVe; dir.title = soloVe ? 'Tu perfil solo permite ver estos datos' : ''; }
+    document.querySelectorAll('#pubContactosLista input').forEach(el => { el.readOnly = soloVe; });
+    document.querySelectorAll('#pubContactosLista .pub-contacto-quitar, .pub-contacto-add').forEach(b => { b.disabled = soloVe; });
 }
 
 function alternarContactoPub(abrir) {
@@ -68,8 +109,9 @@ function alternarContactoPub(abrir) {
 function avisarContactoPub(pub) {
     const aviso = document.getElementById('pubContactoAviso');
     if (!aviso) return;
-    const hay = CAMPOS_CONTACTO.some(c => String((pub && pub[c]) || '').trim());
-    aviso.textContent = hay ? 'con datos' : '';
+    const n = (pub && pub.contactos ? pub.contactos.length : 0);
+    const hay = String((pub && pub.direccion) || '').trim() || n;
+    aviso.textContent = !hay ? '' : (n ? `${n} familiar${n === 1 ? '' : 'es'}` : 'con dirección');
 }
 
 function editarPub(id) { 
@@ -115,10 +157,10 @@ function editarPub(id) {
     // ---------------------------------------------
     // --------------------------
 
-    CAMPOS_CONTACTO.forEach(c => { if (f[c]) f[c].value = obj[c] || ''; });
+    if (f.direccion) f.direccion.value = obj.direccion || '';
+    pintarContactos(obj.contactos || []);
     avisarContactoPub(obj);
     alternarContactoPub(false);
-    contactoSoloLectura();
 
     f.priv1.value = obj.priv1 || ''; 
     f.priv2.value = obj.priv2 || ''; 
@@ -138,9 +180,9 @@ function editarPub(id) {
 function resetFormPub() {
     document.getElementById('formPublicador').reset();
     document.getElementById('pubId').value = "";
+    pintarContactos([]);
     avisarContactoPub(null);
     alternarContactoPub(false);
-    contactoSoloLectura();
 }
 
 document.getElementById('formPublicador').addEventListener('submit', async (e) => { 
@@ -158,6 +200,7 @@ document.getElementById('formPublicador').addEventListener('submit', async (e) =
     data.grupo = isGlobal ? document.getElementById('pubGrupoSelect').value : session.grupo; 
     data.requester_group = session.grupo; 
     data.es_conductor = document.getElementById('pubEsConductor').checked; 
+    data.contactos = leerContactos(); 
     
     const res = await fetch(url, { 
         method: method, 

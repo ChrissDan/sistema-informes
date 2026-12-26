@@ -30,22 +30,43 @@ router.get('/api/publicadores', async (req, res) => {
         if (nombre && nombre !== '') { query += " AND LOWER(nombre) LIKE ?"; params.push(`%${String(nombre).toLowerCase()}%`); }
         query += " ORDER BY activo DESC, grupo ASC, nombre ASC";
         const [rows] = await pool.query(query, params);
-        res.json(veContacto(req) ? rows : rows.map(sinContacto));
+        res.json(veContacto(req) ? await conContactos(rows) : rows.map(sinContacto));
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
 
 const esVerdadero = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
 // --- DATOS DE CONTACTO: SOLO PARA QUIEN TENGA EL PERMISO ---
-// El celular del familiar es texto libre: en la lista real hay varios números en una misma celda
-// ("958040628 / 949322696") y también fijos con prefijo ("054 624498").
-const CAMPOS_CONTACTO = ['direccion', 'contacto_nombre', 'contacto_parentesco', 'contacto_telefono'];
-const LARGO_CONTACTO = { direccion: 200, contacto_nombre: 200, contacto_parentesco: 60, contacto_telefono: 60 };
-const recorta = (v, max) => { const t = String(v ?? '').trim(); return t ? t.slice(0, max) : null; };
-const datosContacto = (b) => CAMPOS_CONTACTO.map(c => recorta(b[c], LARGO_CONTACTO[c]));
+// La dirección vive en "publicadores" (una por persona); los familiares, en contactos_publicador,
+// uno por fila. El teléfono del familiar es texto libre: en la lista real hay fijos con prefijo.
+const recorta = (v, max) => String(v ?? '').trim().slice(0, max);
 // Ver: cualquier nivel menos "Oculto". Escribir: solo los niveles que permiten actuar.
 const veContacto = (req) => nivelDe(req.user, 'publicadores.contacto') !== 'O';
 const editaContacto = (req) => ['D', 'P'].includes(nivelDe(req.user, 'publicadores.contacto'));
-const sinContacto = (fila) => { const copia = { ...fila }; CAMPOS_CONTACTO.forEach(c => delete copia[c]); return copia; };
+const sinContacto = (fila) => { const copia = { ...fila }; delete copia.direccion; delete copia.contactos; return copia; };
+
+// Deja la lista de familiares de un publicador tal como llega (se borra y se vuelve a escribir).
+// Las filas sin nombre y sin teléfono se descartan.
+async function guardarContactos(pubId, lista) {
+    if (!Array.isArray(lista)) return;
+    await pool.query('DELETE FROM contactos_publicador WHERE publicador_id = ?', [pubId]);
+    let orden = 0;
+    for (const c of lista.slice(0, 20)) {
+        const nombre = recorta(c && c.nombre, 150), parentesco = recorta(c && c.parentesco, 40), telefono = recorta(c && c.telefono, 30);
+        if (!nombre && !telefono) continue;
+        await pool.query('INSERT INTO contactos_publicador (publicador_id, nombre, parentesco, telefono, orden) VALUES (?, ?, ?, ?, ?)',
+            [pubId, nombre, parentesco, telefono, orden++]);
+    }
+}
+
+// Mete en cada publicador su lista de familiares, con una sola consulta para todos
+async function conContactos(filas) {
+    if (filas.length === 0) return filas;
+    const [cs] = await pool.query('SELECT publicador_id, nombre, parentesco, telefono FROM contactos_publicador WHERE publicador_id IN (?) ORDER BY publicador_id, orden, id',
+        [filas.map(f => f.id)]);
+    const porPub = new Map();
+    cs.forEach(c => { if (!porPub.has(c.publicador_id)) porPub.set(c.publicador_id, []); porPub.get(c.publicador_id).push({ nombre: c.nombre, parentesco: c.parentesco, telefono: c.telefono }); });
+    return filas.map(f => ({ ...f, contactos: porPub.get(f.id) || [] }));
+}
 // Un perfil de un solo grupo no puede tocar publicadores de otro ni moverlos fuera
 async function fueraDeSuGrupo(req, id, grupoNuevo) {
     if (req.user.global) return false;
@@ -76,9 +97,10 @@ router.post('/api/publicadores', async (req, res) => {
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
         const [r] = await pool.query(
-            'INSERT INTO publicadores (grupo, nombre, priv1, priv2, priv3, comentario, activo, fecha_ingreso, fecha_nacimiento, fecha_bautismo, sexo, esperanza, privilegio_s21, telefono, direccion, contacto_nombre, contacto_parentesco, contacto_telefono) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [grupo, nombre, priv1, priv2, priv3, comentario, fechaFinal, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono), ...(editaContacto(req) ? datosContacto(req.body) : [null, null, null, null])]
+            'INSERT INTO publicadores (grupo, nombre, priv1, priv2, priv3, comentario, activo, fecha_ingreso, fecha_nacimiento, fecha_bautismo, sexo, esperanza, privilegio_s21, telefono, direccion) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [grupo, nombre, priv1, priv2, priv3, comentario, fechaFinal, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono), editaContacto(req) ? (recorta(req.body.direccion, 200) || null) : null]
         );
+        if (editaContacto(req)) await guardarContactos(r.insertId, req.body.contactos);
         await sincronizarConductor(r.insertId, nombre, req.body.es_conductor === undefined ? undefined : esVerdadero(req.body.es_conductor));
         res.json({ ok: true });
     } catch (error) {
@@ -94,14 +116,15 @@ router.put('/api/publicadores/:id', async (req, res) => {
         if (!await existeGrupo(grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
-        // Quien no pueda editar los datos de contacto no los pisa: esas columnas se dejan como estaban
+        // Quien no pueda editar los datos de contacto no los pisa: se dejan como estaban
         const tocaContacto = editaContacto(req);
         await pool.query(
             'UPDATE publicadores SET nombre=?, priv1=?, priv2=?, priv3=?, comentario=?, grupo=?, fecha_ingreso=?, fecha_nacimiento=?, fecha_bautismo=?, sexo=?, esperanza=?, privilegio_s21=?, telefono=?'
-                + (tocaContacto ? ', direccion=?, contacto_nombre=?, contacto_parentesco=?, contacto_telefono=?' : '') + ' WHERE id=?',
+                + (tocaContacto ? ', direccion=?' : '') + ' WHERE id=?',
             [nombre, priv1, priv2, priv3, comentario, grupo, fecha_ingreso, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono),
-             ...(tocaContacto ? datosContacto(req.body) : []), req.params.id]
+             ...(tocaContacto ? [recorta(req.body.direccion, 200) || null] : []), req.params.id]
         );
+        if (tocaContacto) await guardarContactos(req.params.id, req.body.contactos);
         if (await sincronizarGrupoUsuarios(req.params.id)) invalidarAuth();
         await sincronizarConductor(req.params.id, nombre, req.body.es_conductor === undefined ? undefined : esVerdadero(req.body.es_conductor));
         res.json({ ok: true });
@@ -111,7 +134,7 @@ router.put('/api/publicadores/:id', async (req, res) => {
 });
 
 router.patch('/api/publicadores/:id/estado', async (req, res) => { /* Igual */ const { activo, requester_group } = req.body; try { if (await fueraDeSuGrupo(req, req.params.id)) return res.status(403).json(DE_OTRO_GRUPO); await pool.query('UPDATE publicadores SET activo = ? WHERE id = ?', [activo ? 1 : 0, req.params.id]); res.json({ ok: true }); } catch (error) { res.status(500).json({ ok: false, msg: msgErr(error) }); }});
-router.delete('/api/publicadores/:id', async (req, res) => { /* Igual */ const requester_group = req.query.requester_group; try { if (await fueraDeSuGrupo(req, req.params.id)) return res.status(403).json(DE_OTRO_GRUPO); const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM informes WHERE publicador_id = ?', [req.params.id]); if (n > 0) return res.status(400).json({ ok: false, msg: `Tiene ${n} informe(s) registrado(s). Para conservar el historial, desactívalo en lugar de eliminarlo (o borra sus informes primero).` }); await pool.query('UPDATE usuarios SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('UPDATE conductores SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('DELETE FROM publicadores WHERE id = ?', [req.params.id]); res.json({ ok: true }); } catch (error) { if(error.code === 'ER_ROW_IS_REFERENCED_2') res.status(400).json({ ok: false, msg: 'Borra sus informes primero.' }); else res.status(500).json({ ok: false, msg: msgErr(error) }); }});
+router.delete('/api/publicadores/:id', async (req, res) => { /* Igual */ const requester_group = req.query.requester_group; try { if (await fueraDeSuGrupo(req, req.params.id)) return res.status(403).json(DE_OTRO_GRUPO); const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM informes WHERE publicador_id = ?', [req.params.id]); if (n > 0) return res.status(400).json({ ok: false, msg: `Tiene ${n} informe(s) registrado(s). Para conservar el historial, desactívalo en lugar de eliminarlo (o borra sus informes primero).` }); await pool.query('DELETE FROM contactos_publicador WHERE publicador_id = ?', [req.params.id]); await pool.query('UPDATE usuarios SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('UPDATE conductores SET publicador_id = NULL WHERE publicador_id = ?', [req.params.id]); await pool.query('DELETE FROM publicadores WHERE id = ?', [req.params.id]); res.json({ ok: true }); } catch (error) { if(error.code === 'ER_ROW_IS_REFERENCED_2') res.status(400).json({ ok: false, msg: 'Borra sus informes primero.' }); else res.status(500).json({ ok: false, msg: msgErr(error) }); }});
 
 router.get('/api/check-inactivos', async (req, res) => {
     // Check inactivos busca en todo el historial, lo dejamos global por ahora para alertas generales.
