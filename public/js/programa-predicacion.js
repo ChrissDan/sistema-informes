@@ -103,20 +103,7 @@ function poblarSelectoresPrograma() {
     const inpHora = document.getElementById('progHora');
     if (inpHora && !inpHora.value) alCambiarTurnoPrograma();
 
-    const optsTerr = cacheTerritorios.map(t => {
-        const enCurso = t.estado_actual === 'INICIO' || t.estado_actual === 'AVANCE';
-        const { faltantes } = obtenerManzanasFaltantesTerritorio(t);
-        const infoExtra = enCurso
-            ? `⚡ En curso — Faltan manz: ${faltantes.join(', ')}`
-            : `Manz. 1 a ${t.cantidad_manzanas} (${t.estado_actual})`;
-        return `<option value="${esc(t.numero)}" data-id="${t.id}">Territorio ${esc(t.numero)} · ${infoExtra}</option>`;
-    }).join('');
-    const sel1 = document.getElementById('progTerritorio');
-    const sel2 = document.getElementById('progTerritorio2');
-    if (sel1) sel1.innerHTML = '<option value="">-- Seleccionar territorio --</option>' + optsTerr;
-    const sel3 = document.getElementById('progTerritorio3');
-    if (sel2) sel2.innerHTML = '<option value="">-- Ninguno --</option>' + optsTerr;
-    if (sel3) sel3.innerHTML = '<option value="">-- Ninguno --</option>' + optsTerr;
+    ordenarTerritoriosPrograma('');
 
     const selCond = document.getElementById('progConductor');
     if (selCond) {
@@ -127,27 +114,83 @@ function poblarSelectoresPrograma() {
         selCond.onchange = () => {
             const telEl = document.getElementById('progConductorTel');
             if (telEl) telEl.value = telefonoDeConductor(selCond.value);
-            ponerTerritoriosDelReparto(selCond.value);
+            ordenarTerritoriosPrograma(selCond.value);
+            avisarAsignadoPrograma(selCond.value);
         };
     }
 }
 
-// Los territorios que el conductor tiene entregados y sin terminar se ponen solos en la fila:
-// es justo lo que le toca esta ronda, y evita escribir uno que lleva otro conductor.
-function ponerTerritoriosDelReparto(nombre) {
+const progNumeroTerr = (v) => { const n = parseInt(String(v).replace(/\D/g, ''), 10); return isNaN(n) ? null : n; };
+
+// Territorios libres pegados por numeración a los que ese conductor tiene asignados.
+// Primero el de número mayor: si lleva el 23, lo primero que se ofrece es el 24.
+function territoriosAledanosPrograma(nombre) {
+    if (!nombre || typeof territoriosDelConductor !== 'function') return [];
+    const suyos = territoriosDelConductor(nombre).map(progNumeroTerr).filter(n => n !== null);
+    if (!suyos.length) return [];
+    const enManos = typeof territoriosEnManos === 'function' ? territoriosEnManos() : new Map();
+    const candidatos = [];
+    for (const n of suyos) {
+        for (const [vecino, arriba] of [[n + 1, true], [n - 1, false]]) {
+            const t = cacheTerritorios.find(x => progNumeroTerr(x.numero) === vecino);
+            if (!t || suyos.includes(vecino)) continue;
+            if (enManos.has(String(t.numero))) continue;            // ya lo lleva alguien
+            if (candidatos.some(c => c.t.id === t.id)) continue;
+            candidatos.push({ t, arriba, vecino });
+        }
+    }
+    candidatos.sort((a, b) => (a.arriba !== b.arriba ? (a.arriba ? -1 : 1) : a.vecino - b.vecino));
+    return candidatos.map(c => c.t);
+}
+
+function opcionTerritorioPrograma(t) {
+    const enCurso = t.estado_actual === 'INICIO' || t.estado_actual === 'AVANCE';
+    const { faltantes } = obtenerManzanasFaltantesTerritorio(t);
+    const infoExtra = enCurso
+        ? `⚡ En curso — Faltan manz: ${faltantes.join(', ')}`
+        : `Manz. 1 a ${t.cantidad_manzanas} (${t.estado_actual})`;
+    return `<option value="${esc(t.numero)}" data-id="${t.id}">Territorio ${esc(t.numero)} · ${infoExtra}</option>`;
+}
+
+// Al elegir conductor no se rellena nada: solo se reordena el selector para que arriba
+// salgan los aledaños libres a lo que ese conductor tiene asignado.
+function ordenarTerritoriosPrograma(nombre) {
+    const porNumero = (a, b) => (progNumeroTerr(a.numero) || 0) - (progNumeroTerr(b.numero) || 0);
+    let html = '';
+    if (!nombre) {
+        html = [...cacheTerritorios].sort(porNumero).map(opcionTerritorioPrograma).join('');
+    } else {
+        const suyos = (typeof territoriosDelConductor === 'function' ? territoriosDelConductor(nombre) : []).map(String);
+        const aledanos = territoriosAledanosPrograma(nombre);
+        const enManos = typeof territoriosEnManos === 'function' ? territoriosEnManos() : new Map();
+        const usados = new Set([...suyos, ...aledanos.map(t => String(t.numero))]);
+        const resto = [...cacheTerritorios].filter(t => !usados.has(String(t.numero))).sort(porNumero);
+        const grupo = (titulo, lista) => (lista.length ? `<optgroup label="${esc(titulo)}">${lista.map(opcionTerritorioPrograma).join('')}</optgroup>` : '');
+        html = grupo('Aledaños libres a los suyos', aledanos)
+            + grupo('Los que tiene asignados', suyos.map(n => cacheTerritorios.find(t => String(t.numero) === n)).filter(Boolean))
+            + grupo('Los demás sin asignar', resto.filter(t => !enManos.has(String(t.numero))))
+            + grupo('Los lleva otro conductor', resto.filter(t => enManos.has(String(t.numero))));
+    }
+    [['progTerritorio', '-- Seleccionar territorio --'], ['progTerritorio2', '-- Ninguno --'], ['progTerritorio3', '-- Ninguno --']].forEach(([id, vacio]) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const antes = sel.value;
+        sel.innerHTML = `<option value="">${vacio}</option>` + html;
+        sel.value = [...sel.options].some(o => o.value === antes) ? antes : '';
+    });
+}
+
+// Aviso de apoyo: qué lleva ese conductor y qué tiene al lado todavía libre
+function avisarAsignadoPrograma(nombre) {
     const aviso = document.getElementById('progRepartoAviso');
-    if (aviso) aviso.textContent = '';
+    if (!aviso) return;
+    aviso.textContent = '';
     if (!nombre || typeof territoriosDelConductor !== 'function') return;
     const suyos = territoriosDelConductor(nombre);
     if (!suyos.length) return;
-    ['progTerritorio', 'progTerritorio2', 'progTerritorio3'].forEach((id, i) => {
-        const sel = document.getElementById(id);
-        if (!sel) return;
-        const valor = suyos[i] || '';
-        sel.value = [...sel.options].some(o => o.value === valor) ? valor : '';
-    });
-    if (typeof cargarManzanasProgramaSelect === 'function') cargarManzanasProgramaSelect();
-    if (aviso) aviso.innerHTML = `<i class="fa-solid fa-hand-holding-hand"></i> De lo que tiene asignado le queda por terminar: <strong>${suyos.map(n => 'T-' + esc(n)).join(', ')}</strong>`;
+    const aledanos = territoriosAledanosPrograma(nombre).map(t => 'T-' + esc(t.numero));
+    aviso.innerHTML = `<i class="fa-solid fa-hand-holding-hand"></i> Tiene asignado y sin terminar: <strong>${suyos.map(n => 'T-' + esc(n)).join(', ')}</strong>`
+        + (aledanos.length ? ` · Aledaños libres: <strong>${aledanos.join(', ')}</strong>` : '');
 }
 
 function alCambiarTurnoPrograma() {
@@ -467,6 +510,7 @@ function editarFilaPrograma(idx) {
     set('progGrupo', f.grupo);
     set('progPunto', f.punto === '-' ? '' : f.punto);
 
+    ordenarTerritoriosPrograma(f.conductor || '');                // el selector, con los aledaños arriba
     const [t1, t2 = '', t3 = ''] = String(f.territorios || '').split(',').map(x => x.trim());
     asegurarOpcionSelect(document.getElementById('progTerritorio'), t1, `Territorio ${t1}`);
     set('progTerritorio', t1);
@@ -483,6 +527,7 @@ function editarFilaPrograma(idx) {
     asegurarOpcionSelect(document.getElementById('progConductor'), f.conductor);
     set('progConductor', f.conductor);
     set('progConductorTel', soloDigitosTel(f.telefono));
+    avisarAsignadoPrograma(f.conductor || '');
 
     const btn = document.getElementById('btnAgregarFilaProg');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar cambios';

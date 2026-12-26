@@ -186,15 +186,19 @@ router.get('/api/asignaciones/territorios', async (req, res) => {
                 antiguedad: e.nunca ? '0000-00-00' : (e.ultimoCierre || e.ultimo || '0000-00-00')
             };
         });
-        // Primero los contiguos libres, luego el resto por antigüedad; los ocupados al final
+        // Los que están en manos de alguien van al final; el resto, de menor a mayor
         lista.sort((a, b) => {
             if (a.elegido !== b.elegido) return a.elegido ? 1 : -1;
             if (Boolean(a.ocupado) !== Boolean(b.ocupado)) return a.ocupado ? 1 : -1;
-            if (a.contiguo !== b.contiguo) return a.contiguo ? -1 : 1;
-            if (a.antiguedad !== b.antiguedad) return a.antiguedad < b.antiguedad ? -1 : 1;
             return numeroTerr(a) - numeroTerr(b);
         });
-        res.json({ territorios: lista, sugeridos: lista.filter(t => t.contiguo && !t.ocupado && !t.elegido).map(t => t.id) });
+        // Se sugiere primero el de número mayor: si eliges el 23, lo primero que se ofrece es el 24
+        const sugeridos = lista
+            .filter(t => t.contiguo && !t.ocupado && !t.elegido)
+            .map(t => ({ t, arriba: elegidosNum.some(x => numeroTerr(t) === x + 1) }))
+            .sort((a, b) => (a.arriba !== b.arriba ? (a.arriba ? -1 : 1) : numeroTerr(a.t) - numeroTerr(b.t)))
+            .map(x => x.t.id);
+        res.json({ territorios: lista, sugeridos });
     } catch (e) { console.error(e); res.status(500).json(msgErr('No se pudieron leer los territorios.')); }
 });
 

@@ -4,6 +4,7 @@
 
 let cacheAsignaciones = [];
 let territoriosParaElegir = [];     // lo que devuelve la API al armar una asignación
+let sugeridosAsignacion = [];       // ids de los contiguos que se ofrecen, ya en el orden bueno
 let elegidosAsignacion = [];        // ids de los territorios que lleva la asignación en curso
 
 const repFecha = (ymd) => {
@@ -147,7 +148,8 @@ async function refrescarTerritoriosAsignacion() {
         const res = await fetch(`/api/asignaciones/territorios?elegidos=${elegidosAsignacion.join(',')}${excluir ? '&excluir=' + excluir : ''}`);
         const j = await res.json();
         territoriosParaElegir = j.territorios || [];
-    } catch (e) { territoriosParaElegir = []; }
+        sugeridosAsignacion = j.sugeridos || [];
+    } catch (e) { territoriosParaElegir = []; sugeridosAsignacion = []; }
     pintarTerritoriosAsignacion();
 }
 
@@ -178,8 +180,8 @@ function pintarTerritoriosAsignacion() {
         : '<option value="">No queda ningún territorio</option>';
     sel.disabled = !libres.length;
 
-    // Los contiguos a los ya elegidos, que es lo que se suele querer añadir después
-    const contiguos = territoriosParaElegir.filter(t => t.contiguo && !t.elegido && !t.ocupado);
+    // Los contiguos a los ya elegidos, el de número mayor primero
+    const contiguos = sugeridosAsignacion.map(id => territoriosParaElegir.find(t => t.id === id)).filter(Boolean);
     sug.innerHTML = contiguos.length
         ? `<div class="rep-sug-titulo"><i class="fa-solid fa-lightbulb"></i> Contiguos que faltan por predicar — pulsa para añadirlos</div>
            <div class="rep-sug-chips">${contiguos.map(t => `<button type="button" class="rep-chip sugerido" onclick="anadirTerritorioElegido(${t.id})" title="${esc(textoEstadoTerritorio(t))}">
@@ -256,6 +258,15 @@ async function borrarAsignacion(id) {
 }
 
 // Los territorios que un conductor tiene sin terminar, para sugerirlos en el programa
+// Quién lleva cada territorio ahora mismo (asignaciones sin terminar), por número
+function territoriosEnManos() {
+    const mapa = new Map();
+    for (const a of cacheAsignaciones.filter(x => !x.completa)) {
+        for (const t of a.territorios) if (!t.terminado && !mapa.has(String(t.numero))) mapa.set(String(t.numero), a.conductor_nombre);
+    }
+    return mapa;
+}
+
 function territoriosDelConductor(nombre) {
     if (!nombre) return [];
     const suyas = cacheAsignaciones.filter(a => a.conductor_nombre === nombre && !a.completa);
