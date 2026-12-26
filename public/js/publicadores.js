@@ -36,10 +36,34 @@ async function toggleEstado(id, nuevoEstado, checkbox) { const accionTexto = nue
 // --- DATOS DE CONTACTO: OCULTOS HASTA QUE SE PIDEN ---
 // Los campos están en el formulario pero apagados por CSS; el botón enciende la clase del formulario.
 // Los familiares van en filas: cada una tiene nombre, parentesco y celular
+// Al escribir un familiar se sugieren los publicadores, por si es uno de ellos:
+// asi su nombre queda escrito igual que en el sistema. Se puede escribir otro.
+let nombresParaFamiliar = null;
+async function cargarNombresFamiliar() {
+    if (!nombresParaFamiliar) {
+        try {
+            const res = await fetch(`/api/publicadores?grupo=${isGlobal ? 0 : session.grupo}`);
+            const datos = await res.json();
+            nombresParaFamiliar = (Array.isArray(datos) ? datos : []).filter(p => p && p.nombre).map(p => ({ id: p.id, nombre: p.nombre }));
+            nombresParaFamiliar.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+        } catch (e) { nombresParaFamiliar = []; }
+    }
+    pintarSugerenciasFamiliar();
+    return nombresParaFamiliar;
+}
+// Se deja fuera al propio publicador: nadie es familiar de contacto de si mismo
+function pintarSugerenciasFamiliar() {
+    const lista = document.getElementById('listaFamiliares');
+    if (!lista || !nombresParaFamiliar) return;
+    const propio = (document.getElementById('pubId') || {}).value;
+    lista.innerHTML = nombresParaFamiliar.filter(p => String(p.id) !== String(propio))
+        .map(p => `<option value="${esc(p.nombre)}"></option>`).join('');
+}
+
 function filaContactoHTML(c) {
     const v = (t) => esc(t || '');
     return `<div class="pub-contacto-fila">
-        <input class="c-nombre" maxlength="150" autocomplete="off" placeholder="Nombre del familiar" value="${v(c && c.nombre)}">
+        <input class="c-nombre" maxlength="150" autocomplete="off" list="listaFamiliares" placeholder="Escribe o elige un publicador" value="${v(c && c.nombre)}">
         <input class="c-parentesco" maxlength="40" autocomplete="off" list="listaParentescos" placeholder="Parentesco" value="${v(c && c.parentesco)}">
         <input class="c-telefono" maxlength="30" autocomplete="off" placeholder="Celular" value="${v(c && c.telefono)}">
         <button type="button" class="btn-action btn-del pub-contacto-quitar" onclick="quitarFilaContacto(this)" title="Quitar este familiar"><i class="fa-solid fa-trash-can"></i></button>
@@ -51,6 +75,7 @@ function pintarContactos(lista) {
     caja.innerHTML = (lista && lista.length) ? lista.map(filaContactoHTML).join('')
         : '<div class="pub-contacto-vacia">Todavía no hay ningún familiar anotado.</div>';
     contactoSoloLectura();
+    cargarNombresFamiliar();
 }
 function agregarFilaContacto() {
     const caja = document.getElementById('pubContactosLista');
