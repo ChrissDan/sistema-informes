@@ -94,6 +94,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const icon = document.getElementById('themeIcon');
     if (icon) icon.className = isDarkTheme() ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
     aplicarColoresChart();
+    pintarSidebarPlegado(localStorage.getItem('sidebar_plegado') === '1');
 });
 
 // --- NUEVO: OBTENER EL AÑO GLOBAL SELECCIONADO ---
@@ -126,6 +127,26 @@ function cambiarAnioGlobal() {
 }
 
 function toggleSidebar(force) { const sb = document.getElementById('sidebar'); const ov = document.getElementById('sidebarOverlay'); if (force === false) { sb.classList.remove('active'); ov.classList.remove('active'); } else { sb.classList.toggle('active'); ov.classList.toggle('active'); } }
+
+// --- MENÚ LATERAL REPLEGADO: solo los iconos, y se recuerda para la próxima vez ---
+function pintarSidebarPlegado(plegado) {
+    document.body.classList.toggle('sidebar-plegado', plegado);
+    const boton = document.getElementById('btnPlegarSidebar');
+    if (boton) {
+        boton.setAttribute('aria-expanded', plegado ? 'false' : 'true');
+        boton.title = plegado ? 'Desplegar el menú' : 'Replegar el menú';
+    }
+    // Replegado solo se ve el icono: el rótulo pasa a globo para saber qué es cada uno
+    document.querySelectorAll('.nav-links a, .nav-seccion, .user-panel .btn-logout').forEach(el => {
+        const etiqueta = (el.querySelector('span') || {}).textContent;
+        if (etiqueta) el.title = plegado ? etiqueta.trim() : '';
+    });
+}
+function plegarSidebar(plegar) {
+    const nuevo = plegar === undefined ? !document.body.classList.contains('sidebar-plegado') : !!plegar;
+    localStorage.setItem('sidebar_plegado', nuevo ? '1' : '0');
+    pintarSidebarPlegado(nuevo);
+}
 const session = JSON.parse(localStorage.getItem('user_session')); if (!session) window.location.href = '/index.html';
 function logout() { localStorage.removeItem('user_session'); localStorage.removeItem('auth_token'); localStorage.removeItem('user_perms'); sessionStorage.removeItem('pin_token'); window.location.href = '/index.html'; } document.getElementById('btnLogoutSide').addEventListener('click', logout);
 const isAdmin = yo.esSuper; const isGlobal = yo.global;   // Super Admin · trabaja con todos los grupos
@@ -201,6 +222,9 @@ async function verificarInactivos() { try { const grp = isGlobal ? 0 : session.g
 
 // Secciones plegables del menú
 function alternarSeccion(boton, abrir) {
+    // Pulsado a mano con el menú replegado: se despliega y se abre esa sección.
+    // Abrir, no alternar: replegada no se veía, así que cerrarla dejaría el menú en blanco.
+    if (abrir === undefined && document.body.classList.contains('sidebar-plegado')) { plegarSidebar(false); abrir = true; }
     const grupo = boton.closest('.nav-grupo');
     const abierta = grupo.classList.toggle('abierta', abrir);
     boton.setAttribute('aria-expanded', abierta);

@@ -2075,3 +2075,49 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
     .pub-contacto-fila .c-nombre,
     .pub-contacto-fila .c-parentesco { grid-column: 1 / -1; }
 }
+
+/* ==========================================================================
+   MENÚ LATERAL REPLEGABLE
+   En el teléfono el menú ya se abre y se cierra con el botón de las barras,
+   así que replegarlo solo tiene sentido en pantallas anchas.
+   ========================================================================== */
+.sidebar-plegar { display: none; }
+
+@media (min-width: 769px) {
+    .sidebar-plegar {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 38px; height: 38px; flex: 0 0 38px; padding: 0;
+        background: transparent; border: 1px solid transparent; border-radius: 8px;
+        color: #666; font-size: 0.95rem; cursor: pointer; transition: background .15s, color .15s;
+    }
+    .sidebar-plegar:hover { background: #f1f1f1; color: #000; }
+    .sidebar-plegar i { transition: transform .25s ease; }
+
+    .sidebar { transition: width .25s ease; overflow: hidden; }
+    body.sidebar-plegado .sidebar { width: 68px; }
+
+    /* Al replegar queda solo la columna de iconos */
+    body.sidebar-plegado .sidebar-header { padding: 0; justify-content: center; }
+    body.sidebar-plegado #sidebarTitle { display: none; }
+    body.sidebar-plegado .nav-links { padding: 14px 8px; overflow-x: hidden; }
+    body.sidebar-plegado .nav-links a,
+    body.sidebar-plegado .nav-seccion { justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+    body.sidebar-plegado .nav-links a span,
+    body.sidebar-plegado .nav-seccion > span,
+    body.sidebar-plegado .nav-flecha { display: none; }
+    body.sidebar-plegado .nav-links a:hover { transform: none; }
+    body.sidebar-plegado .nav-grupo > ul { display: none; }
+
+    /* El pie: la inicial del usuario y los botones, también solo con su icono */
+    body.sidebar-plegado .user-panel { padding: 10px 8px; }
+    body.sidebar-plegado .user-info { justify-content: center; gap: 0; margin-bottom: 10px; }
+    body.sidebar-plegado .user-info > div:not(.user-avatar) { display: none; }
+    body.sidebar-plegado .btn-logout { padding: 10px 0; gap: 0; }
+    body.sidebar-plegado .btn-logout span { display: none; }
+
+    /* La flecha del botón apunta al lado al que va a mover el menú */
+    body.sidebar-plegado .sidebar-plegar i { transform: rotate(180deg); }
+}
+
+html[data-theme="dark"] .sidebar-plegar { color: #a1a1a1; }
+html[data-theme="dark"] .sidebar-plegar:hover { background: #1a1a1a; color: #ededed; }
