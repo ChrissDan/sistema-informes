@@ -663,9 +663,9 @@ const registrosAbiertos = new Set();
 const claveLugar = (r) => `${r.fecha}|${r.territorio || ''}|${r.manzana || ''}`;
 const hayFiltrosNoCasa = () => Boolean(valorDe('noCasaDesde') || valorDe('noCasaHasta') || valorDe('noCasaTerritorio') || valorDe('noCasaCalle'));
 
-function registrosNoCasa() {
+function registrosNoCasa(lista = cache.nocasa) {
     const mapa = new Map();
-    cache.nocasa.forEach(r => {
+    lista.forEach(r => {
         const clave = claveLugar(r);
         if (!mapa.has(clave)) mapa.set(clave, { clave, fecha: r.fecha, territorio: r.territorio || '', manzana: r.manzana || '', casas: [] });
         mapa.get(clave).casas.push(r);
@@ -779,16 +779,35 @@ function marcarNoCasa(id, marcado) { if (marcado) seleccionNoCasa.add(id); else 
 function marcarTodosNoCasa(marcado) { noCasaFiltrados().forEach(r => { if (marcado) seleccionNoCasa.add(r.id); else seleccionNoCasa.delete(r.id); }); pintarNoCasa(); }
 function limpiarFiltrosNoCasa() { limpiarCampos('noCasaDesde', 'noCasaHasta', 'noCasaTerritorio', 'noCasaCalle'); pintarNoCasa(); }
 
+// Lo que se dice de cada dirección, debajo de su nombre (igual que en la tarjeta)
+const detallesNoCasa = (r) => [
+    r.numero_medidor && `Medidor: ${r.numero_medidor}`,
+    r.descripcion,
+    [1, 2, 3].filter(n => r['visita' + n]).map(n => `${n}ª visita: ${fechaCorta(r['visita' + n])}`).join(' · '),
+    r.ubicacion && `📍 ${r.ubicacion}`
+].filter(Boolean);
+
+// El mensaje copia lo que se está viendo: por registros y calles, o la lista suelta cuando hay filtros
 function textoNoCasa(registros) {
-    return '*No en casa*\n\n' + registros.map((r, i) => [
-        `*${i + 1}.* ${direccionNoCasa(r)}`,
-        [fechaCorta(r.fecha), lugarNoCasa(r)].filter(Boolean).join(' · '),
-        r.numero_medidor && `Medidor: ${r.numero_medidor}`,
-        r.descripcion,
-        [1, 2, 3].filter(n => r['visita' + n]).map(n => `${n}ª visita: ${fechaCorta(r['visita' + n])}`).join(' · '),
-        r.ubicacion && `📍 ${r.ubicacion}`
-    ].filter(Boolean).join('\n')).join('\n\n');
+    const cuerpo = hayFiltrosNoCasa() ? listaSueltaNoCasa(registros) : porRegistrosNoCasa(registros);
+    return '*No en casa*\n\n' + cuerpo;
 }
+
+const listaSueltaNoCasa = (registros) => registros.map((r, i) => [
+    `*${i + 1}.* ${direccionNoCasa(r)}`,
+    [fechaCorta(r.fecha), lugarNoCasa(r)].filter(Boolean).join(' · '),
+    ...detallesNoCasa(r)
+].filter(Boolean).join('\n')).join('\n\n');
+
+// La cuenta y el estado son de lo que lleva el mensaje, no del registro entero: no se promete lo que no va
+const porRegistrosNoCasa = (registros) => registrosNoCasa(registros).map(g => {
+    const calles = [...new Set(g.casas.map(r => r.calle || 'Sin calle'))];
+    const terminado = g.casas.every(r => Number(r.terminado) === 1);
+    const cuenta = `${g.casas.length} ${g.casas.length === 1 ? 'dirección' : 'direcciones'} · ${calles.length} ${calles.length === 1 ? 'calle' : 'calles'}`;
+    const cuerpo = calles.map(c => `🛣️ *${c}*\n` + g.casas.filter(r => (r.calle || 'Sin calle') === c)
+        .map(r => [`• ${direccionNoCasa(r)}`, ...detallesNoCasa(r).map(d => `   ${d}`)].join('\n')).join('\n')).join('\n\n');
+    return `*${fechaCorta(g.fecha)} · ${lugarRegistro(g)}*\n${cuenta} · ${terminado ? 'Terminado' : 'En curso'}\n\n${cuerpo}`;
+}).join('\n\n');
 
 async function copiarNoCasa() {
     const texto = textoNoCasa(seleccionVisible());
