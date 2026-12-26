@@ -79,7 +79,7 @@
                     <li data-mod="terr-catalogo"><a onclick="showView('terr-catalogo'); toggleSidebar(false)" id="nav-terr-catalogo"><i class="fa-solid fa-layer-group"></i> <span>Territorios</span></a></li>
                     <li data-mod="terr-conductores"><a onclick="showView('terr-conductores'); toggleSidebar(false)" id="nav-terr-conductores"><i class="fa-solid fa-user-tie"></i> <span>Conductores</span></a></li>
                     <li data-mod="terr-turnos"><a onclick="showView('terr-turnos'); toggleSidebar(false)" id="nav-terr-turnos"><i class="fa-solid fa-clock"></i> <span>Turnos</span></a></li>
-                    <li data-mod="terr-reparto"><a onclick="showView('terr-reparto'); toggleSidebar(false)" id="nav-terr-reparto"><i class="fa-solid fa-hand-holding-hand"></i> <span>Reparto</span></a></li>
+                    <li data-mod="terr-asignacion"><a onclick="showView('terr-asignacion'); toggleSidebar(false)" id="nav-terr-asignacion"><i class="fa-solid fa-hand-holding-hand"></i> <span>Asignación</span></a></li>
                     <li data-mod="terr-programa"><a onclick="showView('terr-programa'); toggleSidebar(false)" id="nav-terr-programa"><i class="fa-solid fa-calendar-check"></i> <span>Programa</span></a></li>
                 </ul>
             </li>
@@ -739,25 +739,24 @@
                     </div>
                 </div>
 
-                <!-- SUB-VISTA: REPARTO DE TERRITORIOS (quién lleva qué y hasta cuándo) -->
-                <div id="subview-terr-reparto" class="terr-subview">
+                <!-- SUB-VISTA: ASIGNACIÓN DE TERRITORIOS (conductor, día y territorios) -->
+                <div id="subview-terr-asignacion" class="terr-subview">
                     <div class="card">
                         <div class="card-header-flex">
                             <div>
-                                <h3><i class="fa-solid fa-hand-holding-hand"></i> Reparto de Territorios</h3>
-                                <div id="repSubtitulo" class="rep-sub">Cargando el reparto...</div>
+                                <h3><i class="fa-solid fa-hand-holding-hand"></i> Asignación de Territorios</h3>
+                                <div id="repSubtitulo" class="rep-sub">Cargando las asignaciones...</div>
                             </div>
-                            <button type="button" class="btn-add-new" id="btnNuevoReparto" data-perm="territorios.crear" onclick="abrirModal('reparto')">
-                                <i class="fa-solid fa-plus"></i> Nuevo reparto
+                            <button type="button" class="btn-add-new" id="btnNuevaAsignacion" data-perm="territorios.crear" onclick="abrirModal('asignacion')">
+                                <i class="fa-solid fa-plus"></i> Nueva asignación
                             </button>
                         </div>
-                        <div id="repBorrador"></div>
                         <div id="repTablero"></div>
                     </div>
 
                     <div class="card">
                         <div class="card-header-flex">
-                            <h3><i class="fa-solid fa-clock-rotate-left"></i> Repartos anteriores</h3>
+                            <h3><i class="fa-solid fa-clock-rotate-left"></i> Asignaciones terminadas</h3>
                         </div>
                         <div id="repHistorial"></div>
                     </div>
@@ -1605,14 +1604,19 @@
             </div>
         </form>
 
-        <!-- FORMULARIO: ARMAR UN REPARTO DE TERRITORIOS -->
+        <!-- FORMULARIO: ASIGNAR TERRITORIOS A UN CONDUCTOR -->
         <form id="formReparto" class="form-layout">
+            <input type="hidden" name="id" id="repAsignacionId">
             <div class="col-span-2 form-section-title">
-                <i class="fa-solid fa-calendar-day"></i> Cuándo se entrega y hasta cuándo
+                <i class="fa-solid fa-user-tie"></i> Quién sale y qué día
             </div>
             <div class="col-span-1">
-                <label>Fecha de entrega</label>
-                <input type="date" name="fecha_entrega" id="repFechaEntrega" required>
+                <label>Conductor</label>
+                <select name="conductor" id="repConductor" required></select>
+            </div>
+            <div class="col-span-1">
+                <label>Día que predicará</label>
+                <input type="date" name="fecha" id="repFechaEntrega" required>
             </div>
             <div class="col-span-1">
                 <label>Plazo para terminarlos</label>
@@ -1623,26 +1627,26 @@
                     <option value="60">2 meses (60 días)</option>
                 </select>
             </div>
-            <div class="col-span-2">
+            <div class="col-span-1">
                 <label>Nota <span class="label-hint">(Opcional)</span></label>
-                <input name="nota" id="repNota" maxlength="200" placeholder="Ej: reparto de enero">
+                <input name="nota" id="repNota" maxlength="200" placeholder="Ej: salida de la tarde">
             </div>
 
-            <div class="col-span-2 form-section-title" style="justify-content:space-between; flex-wrap:wrap;">
-                <span><i class="fa-solid fa-user-tie"></i> Quiénes entran y cuántos lleva cada uno</span>
-                <span class="rep-acciones-cond">
-                    <button type="button" class="btn-cancel rep-mini" onclick="marcarTodosConductoresReparto(true)">Todos</button>
-                    <button type="button" class="btn-cancel rep-mini" onclick="marcarTodosConductoresReparto(false)">Ninguno</button>
-                </span>
+            <div class="col-span-2 form-section-title">
+                <i class="fa-solid fa-map-location-dot"></i> Territorios que lleva
             </div>
             <div class="col-span-2">
-                <div class="rep-cond-cab"><span></span><span>Conductor</span><span>Territorios</span></div>
-                <div id="repListaConductores"></div>
+                <div id="repElegidos" class="rep-elegidos"></div>
+                <div class="rep-buscar">
+                    <select id="repTerritorioSelect"></select>
+                    <button type="button" class="btn-cancel rep-mini" onclick="anadirTerritorioElegido()"><i class="fa-solid fa-plus"></i> Añadir</button>
+                </div>
+                <div id="repSugeridos" class="rep-sugeridos"></div>
             </div>
 
             <div class="col-span-2 form-submit-row">
                 <button type="submit" class="btn-primary" style="width:100%">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Ver propuesta
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar asignación
                 </button>
             </div>
         </form>
@@ -1776,7 +1780,7 @@
     <script src="js/servicio.js" defer></script>
     <script src="js/territorios-catalogo.js" defer></script>
     <script src="js/territorios-detalle.js" defer></script>
-    <script src="js/territorios-reparto.js" defer></script>
+    <script src="js/territorios-asignacion.js" defer></script>
     <script src="js/programa-predicacion.js" defer></script>
     <script src="js/territorios-bitacora.js" defer></script>
     <script src="js/bitacora-excel.js" defer></script>

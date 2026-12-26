@@ -16,7 +16,7 @@ function mostrarSubTabTerritorio(tab) {
     const view = document.getElementById('subview-terr-' + tab);
     if (view) view.classList.add('active');
     if (tab === 'programa' && typeof iniciarVistaPrograma === 'function') iniciarVistaPrograma();
-    if (tab === 'reparto' && typeof iniciarVistaReparto === 'function') iniciarVistaReparto();
+    if (tab === 'asignacion' && typeof iniciarVistaAsignacion === 'function') iniciarVistaAsignacion();
 }
 
 async function cargarVistaTerritorios() {

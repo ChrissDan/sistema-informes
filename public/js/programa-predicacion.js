@@ -81,7 +81,7 @@ async function iniciarVistaPrograma() {
     poblarPuntosReunionDatalist();
     poblarSelectoresPrograma();
     await cargarProgramasGuardados();
-    if (typeof cargarRepartos === 'function' && !cacheRepartos.length) await cargarRepartos();
+    if (typeof cargarAsignaciones === 'function' && !cacheAsignaciones.length) await cargarAsignaciones();
 
     if (!permitido('territorios.editar')) document.querySelectorAll('#subview-terr-programa .prog-edit-only').forEach(el => { el.style.display = 'none'; });
 
@@ -147,7 +147,7 @@ function ponerTerritoriosDelReparto(nombre) {
         sel.value = [...sel.options].some(o => o.value === valor) ? valor : '';
     });
     if (typeof cargarManzanasProgramaSelect === 'function') cargarManzanasProgramaSelect();
-    if (aviso) aviso.innerHTML = `<i class="fa-solid fa-hand-holding-hand"></i> Del reparto vigente le quedan por terminar: <strong>${suyos.map(n => 'T-' + esc(n)).join(', ')}</strong>`;
+    if (aviso) aviso.innerHTML = `<i class="fa-solid fa-hand-holding-hand"></i> De lo que tiene asignado le queda por terminar: <strong>${suyos.map(n => 'T-' + esc(n)).join(', ')}</strong>`;
 }
 
 function alCambiarTurnoPrograma() {
