@@ -2004,3 +2004,26 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
     .srv-filtros-caja .srv-filtros input[type="date"] { padding: 0 6px 0 8px; }
     .srv-filtros-caja .srv-filtros input[type="date"]::-webkit-calendar-picker-indicator { display: inline-block; }
 }
+
+/* Datos de contacto en la ficha del publicador: ocultos hasta pulsar "Ver información de contacto".
+   Los campos siguen siendo hijos directos de la rejilla, así que basta con apagar su display. */
+.form-layout .pub-contacto {
+    display: none;
+}
+.form-layout.contacto-abierto .pub-contacto {
+    display: flex;
+}
+.pub-contacto-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+}
+.pub-contacto-flecha {
+    transition: transform 0.18s ease;
+    font-size: 0.75rem;
+}
+.pub-contacto-btn.abierto .pub-contacto-flecha {
+    transform: rotate(180deg);
+}

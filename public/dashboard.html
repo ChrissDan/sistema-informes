@@ -339,7 +339,9 @@
 
             <!-- PUBLICADORES -->
             <div id="view-publicadores" class="section-view">
-                <div style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
+                <div style="margin-bottom: 20px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn-cancel" data-perm="publicadores.contacto" id="btnPublicadoresExcel" onclick="descargarPublicadoresExcel()"><i class="fa-solid fa-file-excel"></i>
+                        Descargar Excel</button>
                     <button class="btn-add-new" data-perm="publicadores.crear" onclick="abrirModal('publicador')"><i class="fa-solid fa-user-plus"></i>
                         Agregar Publicador</button>
                 </div>
@@ -1337,6 +1339,49 @@
                 <textarea name="comentario" rows="2" placeholder="Nota adicional..."></textarea>
             </div>
 
+            <div class="col-span-2 form-section-title" data-perm="publicadores.contacto">
+                <i class="fa-solid fa-address-book"></i> Información de Contacto
+                <span class="label-hint-badge" id="pubContactoAviso"></span>
+            </div>
+            <div class="col-span-2" data-perm="publicadores.contacto">
+                <button type="button" class="btn-cancel pub-contacto-btn" id="btnContactoPub" onclick="alternarContactoPub()" aria-expanded="false" aria-controls="formPublicador">
+                    <span><i class="fa-solid fa-eye"></i> Ver información de contacto</span>
+                    <i class="fa-solid fa-chevron-down pub-contacto-flecha"></i>
+                </button>
+            </div>
+            <div class="col-span-2 pub-contacto">
+                <label>Dirección <span class="label-hint">(Opcional)</span></label>
+                <input name="direccion" maxlength="200" autocomplete="off" placeholder="Ej: Jr. Lima 123, Umachiri">
+            </div>
+            <div class="col-span-1 pub-contacto">
+                <label>Familiar de contacto <span class="label-hint">(Opcional)</span></label>
+                <input name="contacto_nombre" maxlength="200" autocomplete="off" placeholder="Ej: María Pérez / Juan Pérez">
+            </div>
+            <div class="col-span-1 pub-contacto">
+                <label>Parentesco <span class="label-hint">(Opcional)</span></label>
+                <input name="contacto_parentesco" maxlength="60" autocomplete="off" list="listaParentescos" placeholder="Ej: Esposa / Hijo">
+                <datalist id="listaParentescos">
+                    <option value="Esposo"></option>
+                    <option value="Esposa"></option>
+                    <option value="Padre"></option>
+                    <option value="Madre"></option>
+                    <option value="Hijo"></option>
+                    <option value="Hija"></option>
+                    <option value="Hermano"></option>
+                    <option value="Hermana"></option>
+                    <option value="Abuelo"></option>
+                    <option value="Abuela"></option>
+                    <option value="Tío"></option>
+                    <option value="Tía"></option>
+                    <option value="Amigo"></option>
+                    <option value="Amiga"></option>
+                </datalist>
+            </div>
+            <div class="col-span-1 pub-contacto">
+                <label>Celular del familiar <span class="label-hint">(Opcional)</span></label>
+                <input name="contacto_telefono" maxlength="60" autocomplete="off" title="Puedes poner varios números separados por / o por comas" placeholder="Ej: 956713954 / 949322696">
+            </div>
+
             <div class="col-span-2 form-section-title">
                 <i class="fa-solid fa-file-pdf"></i> Datos para Tarjeta S-21
             </div>
@@ -1681,6 +1726,7 @@
     <script src="js/programa-predicacion.js" defer></script>
     <script src="js/territorios-bitacora.js" defer></script>
     <script src="js/bitacora-excel.js" defer></script>
+    <script src="js/publicadores-excel.js" defer></script>
     <script src="js/s13.js" defer></script>
     <script src="js/whatsapp-parser.js" defer></script>
     <script src="js/whatsapp-import.js" defer></script>

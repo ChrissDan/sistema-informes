@@ -3,6 +3,7 @@ const pool = require('../lib/db');
 const { MSG_TELEFONO, telefonoValido, limpiarTelefono, parseIds, MESES_ORDER, msgErr } = require('../lib/constantes');
 const { getMesActivo, pendienteSQL } = require('../lib/mes');
 const { existeGrupo, sincronizarGrupoUsuarios } = require('../lib/grupos');
+const { nivelDe } = require('../lib/permisos');
 const { invalidarAuth } = require('../lib/auth');
 
 const router = express.Router();
@@ -28,11 +29,23 @@ router.get('/api/publicadores', async (req, res) => {
         const ids = parseIds(req.query.publicador_ids); if (ids) { query += " AND publicadores.id IN (?)"; params.push(ids); }
         if (nombre && nombre !== '') { query += " AND LOWER(nombre) LIKE ?"; params.push(`%${String(nombre).toLowerCase()}%`); }
         query += " ORDER BY activo DESC, grupo ASC, nombre ASC";
-        const [rows] = await pool.query(query, params); res.json(rows);
+        const [rows] = await pool.query(query, params);
+        res.json(veContacto(req) ? rows : rows.map(sinContacto));
     } catch (error) { res.status(500).json({ error: msgErr(error) }); }
 });
 
 const esVerdadero = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
+// --- DATOS DE CONTACTO: SOLO PARA QUIEN TENGA EL PERMISO ---
+// El celular del familiar es texto libre: en la lista real hay varios números en una misma celda
+// ("958040628 / 949322696") y también fijos con prefijo ("054 624498").
+const CAMPOS_CONTACTO = ['direccion', 'contacto_nombre', 'contacto_parentesco', 'contacto_telefono'];
+const LARGO_CONTACTO = { direccion: 200, contacto_nombre: 200, contacto_parentesco: 60, contacto_telefono: 60 };
+const recorta = (v, max) => { const t = String(v ?? '').trim(); return t ? t.slice(0, max) : null; };
+const datosContacto = (b) => CAMPOS_CONTACTO.map(c => recorta(b[c], LARGO_CONTACTO[c]));
+// Ver: cualquier nivel menos "Oculto". Escribir: solo los niveles que permiten actuar.
+const veContacto = (req) => nivelDe(req.user, 'publicadores.contacto') !== 'O';
+const editaContacto = (req) => ['D', 'P'].includes(nivelDe(req.user, 'publicadores.contacto'));
+const sinContacto = (fila) => { const copia = { ...fila }; CAMPOS_CONTACTO.forEach(c => delete copia[c]); return copia; };
 // Un perfil de un solo grupo no puede tocar publicadores de otro ni moverlos fuera
 async function fueraDeSuGrupo(req, id, grupoNuevo) {
     if (req.user.global) return false;
@@ -63,8 +76,8 @@ router.post('/api/publicadores', async (req, res) => {
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
         const [r] = await pool.query(
-            'INSERT INTO publicadores (grupo, nombre, priv1, priv2, priv3, comentario, activo, fecha_ingreso, fecha_nacimiento, fecha_bautismo, sexo, esperanza, privilegio_s21, telefono) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)',
-            [grupo, nombre, priv1, priv2, priv3, comentario, fechaFinal, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono)]
+            'INSERT INTO publicadores (grupo, nombre, priv1, priv2, priv3, comentario, activo, fecha_ingreso, fecha_nacimiento, fecha_bautismo, sexo, esperanza, privilegio_s21, telefono, direccion, contacto_nombre, contacto_parentesco, contacto_telefono) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [grupo, nombre, priv1, priv2, priv3, comentario, fechaFinal, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono), ...(editaContacto(req) ? datosContacto(req.body) : [null, null, null, null])]
         );
         await sincronizarConductor(r.insertId, nombre, req.body.es_conductor === undefined ? undefined : esVerdadero(req.body.es_conductor));
         res.json({ ok: true });
@@ -81,9 +94,13 @@ router.put('/api/publicadores/:id', async (req, res) => {
         if (!await existeGrupo(grupo)) return res.status(400).json({ ok: false, msg: 'El grupo no existe.' });
         const fNac = fecha_nacimiento ? fecha_nacimiento : null;
         const fBau = fecha_bautismo ? fecha_bautismo : null;
+        // Quien no pueda editar los datos de contacto no los pisa: esas columnas se dejan como estaban
+        const tocaContacto = editaContacto(req);
         await pool.query(
-            'UPDATE publicadores SET nombre=?, priv1=?, priv2=?, priv3=?, comentario=?, grupo=?, fecha_ingreso=?, fecha_nacimiento=?, fecha_bautismo=?, sexo=?, esperanza=?, privilegio_s21=?, telefono=? WHERE id=?',
-            [nombre, priv1, priv2, priv3, comentario, grupo, fecha_ingreso, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono), req.params.id]
+            'UPDATE publicadores SET nombre=?, priv1=?, priv2=?, priv3=?, comentario=?, grupo=?, fecha_ingreso=?, fecha_nacimiento=?, fecha_bautismo=?, sexo=?, esperanza=?, privilegio_s21=?, telefono=?'
+                + (tocaContacto ? ', direccion=?, contacto_nombre=?, contacto_parentesco=?, contacto_telefono=?' : '') + ' WHERE id=?',
+            [nombre, priv1, priv2, priv3, comentario, grupo, fecha_ingreso, fNac, fBau, sexo || 'Hombre', esperanza || 'Otras ovejas', privilegio_s21 || '', limpiarTelefono(req.body.telefono),
+             ...(tocaContacto ? datosContacto(req.body) : []), req.params.id]
         );
         if (await sincronizarGrupoUsuarios(req.params.id)) invalidarAuth();
         await sincronizarConductor(req.params.id, nombre, req.body.es_conductor === undefined ? undefined : esVerdadero(req.body.es_conductor));

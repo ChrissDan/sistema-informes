@@ -33,6 +33,45 @@ async function cargarTablaPublicadores() {
 }
 async function toggleEstado(id, nuevoEstado, checkbox) { const accionTexto = nuevoEstado ? 'activar' : 'desactivar'; const result = await Swal.fire({ title: `¿${accionTexto} publicador?`, icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí' }); if (result.isConfirmed) { try { const res = await fetch(`/api/publicadores/${id}/estado`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activo: nuevoEstado, requester_group: session.grupo }) }); const json = await res.json(); if (json.ok) { Toast.fire({ icon: 'success', title: `Listo` }); invalidarBuscadorPublicadores(); cargarTablaPublicadores(); } else { Swal.fire('Error', json.msg, 'error'); checkbox.checked = !nuevoEstado; } } catch (e) { checkbox.checked = !nuevoEstado; } } else { checkbox.checked = !nuevoEstado; } }
 
+// --- DATOS DE CONTACTO: OCULTOS HASTA QUE SE PIDEN ---
+// Los campos están en el formulario pero apagados por CSS; el botón enciende la clase del formulario.
+const CAMPOS_CONTACTO = ['direccion', 'contacto_nombre', 'contacto_parentesco', 'contacto_telefono'];
+
+// "Solo ve" muestra los datos pero no deja cambiarlos; el servidor tampoco los acepta
+function contactoSoloLectura() {
+    const soloVe = nivel('publicadores.contacto') === 'V';
+    CAMPOS_CONTACTO.forEach(c => {
+        const el = document.querySelector(`#formPublicador [name="${c}"]`);
+        if (el) { el.readOnly = soloVe; el.title = soloVe ? 'Tu perfil solo permite ver estos datos' : ''; }
+    });
+}
+
+function alternarContactoPub(abrir) {
+    const f = document.getElementById('formPublicador');
+    const boton = document.getElementById('btnContactoPub');
+    if (!f || !boton) return;
+    const abierto = abrir === undefined ? !f.classList.contains('contacto-abierto') : !!abrir;
+    f.classList.toggle('contacto-abierto', abierto);
+    boton.classList.toggle('abierto', abierto);
+    boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    boton.querySelector('span').innerHTML = abierto
+        ? '<i class="fa-solid fa-eye-slash"></i> Ocultar información de contacto'
+        : '<i class="fa-solid fa-eye"></i> Ver información de contacto';
+    // Al abrirla desde el botón, se acerca la vista a los campos recién mostrados
+    if (abierto && abrir === undefined) {
+        const primero = f.querySelector('.pub-contacto input');
+        if (primero && primero.scrollIntoView) primero.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+}
+
+// Aviso junto al título: así se sabe que hay datos guardados sin tener que abrir la sección
+function avisarContactoPub(pub) {
+    const aviso = document.getElementById('pubContactoAviso');
+    if (!aviso) return;
+    const hay = CAMPOS_CONTACTO.some(c => String((pub && pub[c]) || '').trim());
+    aviso.textContent = hay ? 'con datos' : '';
+}
+
 function editarPub(id) { 
     if (!permitido('publicadores.editar')) return; 
     const obj = cachePublicadores.find(p => p.id == id); 
@@ -76,6 +115,11 @@ function editarPub(id) {
     // ---------------------------------------------
     // --------------------------
 
+    CAMPOS_CONTACTO.forEach(c => { if (f[c]) f[c].value = obj[c] || ''; });
+    avisarContactoPub(obj);
+    alternarContactoPub(false);
+    contactoSoloLectura();
+
     f.priv1.value = obj.priv1 || ''; 
     f.priv2.value = obj.priv2 || ''; 
     f.priv3.value = obj.priv3 || ''; 
@@ -91,7 +135,13 @@ function editarPub(id) {
     abrirModal('publicador', id); 
 }
 
-function resetFormPub() { document.getElementById('formPublicador').reset(); document.getElementById('pubId').value = ""; }
+function resetFormPub() {
+    document.getElementById('formPublicador').reset();
+    document.getElementById('pubId').value = "";
+    avisarContactoPub(null);
+    alternarContactoPub(false);
+    contactoSoloLectura();
+}
 
 document.getElementById('formPublicador').addEventListener('submit', async (e) => { 
     e.preventDefault(); 
