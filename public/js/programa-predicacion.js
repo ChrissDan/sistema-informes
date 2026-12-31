@@ -432,7 +432,7 @@ function leerFormularioFilaPrograma() {
     const punto = (document.getElementById('progPunto')?.value || '').trim();
     if (punto) registrarPuntoReunionCustom(punto);
     return {
-        dia: document.getElementById('progDia')?.value || 'Viernes',
+        dia: componerDiaPrograma(document.getElementById('progDia')?.value || 'Viernes', document.getElementById('progDia2')?.value || ''),
         turno: document.getElementById('progTurno')?.value || 'Mañana',
         hora: (document.getElementById('progHora')?.value || '8:20 am').trim(),
         grupo: document.getElementById('progGrupo')?.value || 'T',
@@ -448,7 +448,7 @@ function leerFormularioFilaPrograma() {
 const PROG_DIAS_SEMANA = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
 function claveOrdenFilaPrograma(fila) {
     const cfg = PROG_TIPOS[programaTipo] || PROG_TIPOS.DOM_JUE;
-    const dia = String(fila.dia || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const dia = diaPrincipalPrograma(fila.dia).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const num = PROG_DIAS_SEMANA[dia];
     const rangoDia = num === undefined ? 99 : (num - cfg.diaSemanaInicio + 7) % 7;
     const m = /(\d{1,2})\s*[:.]\s*(\d{2})\s*([ap])?/i.exec(String(fila.hora || ''));
@@ -473,22 +473,17 @@ function insertarFilaProgramaOrdenada(fila) {
     return pos;
 }
 
-// Los días que cubre la salida del formulario: el principal y, si se eligió, un segundo
-function diasDeLaSalidaPrograma(principal) {
-    const segundo = document.getElementById('progDia2')?.value || '';
-    return segundo && segundo !== principal ? [principal, segundo] : [principal];
+// Una salida puede cubrir dos jornadas con los mismos territorios: el día se guarda como
+// "Sábado y Domingo" en UNA sola fila, para que en la tabla quede en una única celda.
+function componerDiaPrograma(principal, segundo) {
+    return segundo && segundo !== principal ? `${principal} y ${segundo}` : principal;
 }
-
-// Al editar se cambia UNA fila, así que el 2° día no tiene sentido y se esconde
-function mostrarSegundoDiaPrograma(mostrar) {
-    const sel = document.getElementById('progDia2');
-    const grid = document.getElementById('progDiasGrid');
-    const pista = document.getElementById('progDiaPista');
-    if (!sel || !grid) return;
-    if (!mostrar) sel.value = '';
-    sel.style.display = mostrar ? '' : 'none';
-    grid.style.gridTemplateColumns = mostrar ? '1fr 1fr' : '1fr';
-    if (pista) pista.style.display = mostrar ? '' : 'none';
+function partirDiaPrograma(dia) { return String(dia || '').split(' y ').map(x => x.trim()).filter(Boolean); }
+function diaPrincipalPrograma(dia) { return partirDiaPrograma(dia)[0] || ''; }
+// Para pintarlo: el segundo día baja de línea, que la columna del día es estrecha
+function lineasDiaPrograma(dia) {
+    const d = partirDiaPrograma(dia);
+    return d.length > 1 ? [d[0], 'y ' + d.slice(1).join(' y ')] : [dia];
 }
 
 function agregarFilaPrograma() {
@@ -507,11 +502,8 @@ function agregarFilaPrograma() {
         salirModoEdicionPrograma();
         Toast.fire({ icon: 'success', title: `Fila #${n} actualizada` });
     } else {
-        // Los mismos territorios pueden salir dos días (p. ej. sábado y domingo por grupos):
-        // se crea una fila por día, cada una en su lugar cronológico.
-        const dias = diasDeLaSalidaPrograma(datos.dia);
-        dias.forEach((dia, i) => insertarFilaProgramaOrdenada({ id: String(Date.now()) + i + Math.floor(Math.random() * 1000), ...datos, dia }));
-        Toast.fire({ icon: 'success', title: `Agregado ${dias.join(' y ')} (${datos.hora}) · T: ${datos.territorios}` });
+        const pos = insertarFilaProgramaOrdenada({ id: String(Date.now()) + Math.floor(Math.random() * 1000), ...datos });
+        Toast.fire({ icon: 'success', title: `Agregado en el lugar ${pos + 1}: ${datos.dia} (${datos.hora}) · T: ${datos.territorios}` });
     }
     renderTablaProgramaPreview();
     programarGuardadoPrograma();
@@ -524,8 +516,9 @@ function editarFilaPrograma(idx) {
     progEditIdx = idx;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-    mostrarSegundoDiaPrograma(false);
-    set('progDia', f.dia);
+    const diasFila = partirDiaPrograma(f.dia);
+    set('progDia', diasFila[0] || 'Viernes');
+    set('progDia2', diasFila[1] || '');
     asegurarOpcionSelect(document.getElementById('progTurno'), f.turno);
     set('progTurno', f.turno);
     set('progHora', f.hora);
@@ -563,7 +556,6 @@ function editarFilaPrograma(idx) {
 // Vuelve el formulario al modo "agregar" (sin tocar la tabla)
 function salirModoEdicionPrograma() {
     progEditIdx = -1;
-    mostrarSegundoDiaPrograma(true);
     const btn = document.getElementById('btnAgregarFilaProg');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar al Programa';
     const cancelar = document.getElementById('btnCancelarEdicionProg'); if (cancelar) cancelar.style.display = 'none';
@@ -649,7 +641,7 @@ function claseColorDiaPrograma(dia) {
         'Miércoles': 'prog-dia-miercoles',
         'Jueves': 'prog-dia-jueves'
     };
-    return map[dia] || 'prog-dia-viernes';
+    return map[diaPrincipalPrograma(dia)] || 'prog-dia-viernes';
 }
 
 function hexColorDiaPrograma(dia) {
@@ -662,7 +654,7 @@ function hexColorDiaPrograma(dia) {
         'Miércoles': '#dcfce7',
         'Jueves': '#fef08a'
     };
-    return map[dia] || '#fed7aa';
+    return map[diaPrincipalPrograma(dia)] || '#fed7aa';
 }
 
 // Para cada fila: cuántas filas seguidas ocupa su día (la primera del bloque) o 0 si es continuación
@@ -705,7 +697,7 @@ function renderTablaProgramaPreview() {
             ? `<td class="prog-cell-mes" rowspan="${programaFilas.length}">${mesVerticalHtml}</td>`
             : '';
         const tdDia = spansDia[idx] > 0
-            ? `<td class="prog-cell-dia ${claseColorDiaPrograma(f.dia)}" rowspan="${spansDia[idx]}">${esc(f.dia)}</td>`
+            ? `<td class="prog-cell-dia ${claseColorDiaPrograma(f.dia)}" rowspan="${spansDia[idx]}">${lineasDiaPrograma(f.dia).map(esc).join('<br>')}</td>`
             : '';
         const tdGrupo = mostrarGrupo ? `<td>${esc(f.grupo)}</td>` : '';
         const terrHtml = `<div><strong>T: ${esc(f.territorios)}</strong></div>` + (f.manzanas ? `<div style="font-size:0.78rem; font-weight:700;">Mz: ${esc(f.manzanas)}</div>` : '');
@@ -868,8 +860,12 @@ function generarCanvasPrograma(scale = 2) {
             ctx.lineWidth = 1;
             ctx.strokeRect(colDia.x, yDia, colDia.w, hDia);
             ctx.fillStyle = '#000000';
-            ctx.font = 'bold 15px Arial, sans-serif';
-            ctx.fillText(programaFilas[i].dia, colDia.x + colDia.w / 2, yDia + hDia / 2);
+            const lineasDia = lineasDiaPrograma(programaFilas[i].dia);
+            const pxDia = Math.min(15, (hDia / lineasDia.length) * 0.62);
+            ctx.font = `bold ${pxDia}px Arial, sans-serif`;
+            lineasDia.forEach((t, n) => {
+                ctx.fillText(t, colDia.x + colDia.w / 2, yDia + hDia / 2 + (n - (lineasDia.length - 1) / 2) * pxDia * 1.22);
+            });
         }
     }
 
@@ -1017,7 +1013,7 @@ function calcularDisenoProgramaImpresion(f, datos, nivel) {
     const ancho = {};
     const max = (arr) => arr.reduce((a, b) => Math.max(a, b), 0);
     ancho.mes = Math.max(f * 1.9, medir('MES', fh, true) + f * 0.9);
-    ancho.dia = max(celdas.map(c => medir(c.dia, f, true))) + pad;
+    ancho.dia = max(celdas.map(c => max(lineasDiaPrograma(c.dia).map(t => medir(t, f, true))))) + pad;
     ancho.hora = max(celdas.map(c => medir(c.hora, f, false))) + pad;
     ancho.grupo = Math.max(max(celdas.map(c => medir(c.grupo, f, false))), medir('GRUPO', fh, true)) + pad;
     ancho.punto = max(celdas.map(c => anchoMinimo(c.punto, f, false))) + pad;
@@ -1198,7 +1194,9 @@ function generarCanvasProgramaImpresion(nPorHoja, scale = 3) {
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1;
         ctx.strokeRect(x.dia, yTop, d.ancho.dia, hBloque);
-        bloque([{ t: programaFilas[i].dia, px: f, b: true }], x.dia + d.ancho.dia / 2, yTop + hBloque / 2);
+        const lineasDia = lineasDiaPrograma(programaFilas[i].dia);
+        const pxDia = Math.min(f, (hBloque / lineasDia.length) * 0.62);
+        bloque(lineasDia.map(t => ({ t, px: pxDia, b: true })), x.dia + d.ancho.dia / 2, yTop + hBloque / 2);
     }
 
     // Resto de celdas
