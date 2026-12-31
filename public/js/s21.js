@@ -4,7 +4,7 @@
 // Ya no hay que elegir el archivo cada vez. Para actualizar el formato, reemplaza ese PDF conservando los nombres de campos.
 async function obtenerPlantillaS21() {
     const r = await fetch('/plantillas/S-21.pdf', { cache: 'no-cache' });
-    if (!r.ok) throw new Error('No se pudo cargar la plantilla S-21 (' + r.status + ')');
+    if (!r.ok) throw falloClaro(`El servidor no entregó la plantilla oficial de la S-21 (error ${r.status}). Si llevas mucho rato con esta página abierta, recarga y vuelve a intentarlo; si sigue igual, avisa a quien administra el sistema.`);
     return await r.arrayBuffer();
 }
 
@@ -80,6 +80,7 @@ async function tarjetaPorAnios(plantillaBuffer, pub, informes, anios) {
 
 // --- GENERACIÓN MASIVA DE TARJETAS S-21 EN ZIP ---
 async function generarTarjetasMasivasZIP() {
+    if (faltanLibreriasPDF(true)) return;
     try {
         const elegido = await elegirAnioTarjetas('Descargar tarjetas S-21');
         if (!elegido) return;   // canceló
@@ -98,7 +99,7 @@ async function generarTarjetasMasivasZIP() {
 
         // Una sola petición trae a todos los publicadores con sus informes (antes eran N peticiones, una por publicador)
         const resTarjetas = await fetch(`/api/tarjetas?anio_servicio=${encodeURIComponent(elegido)}`);
-        if (!resTarjetas.ok) throw new Error('No se pudieron obtener los datos de las tarjetas');
+        if (!resTarjetas.ok) throw falloClaro(`El servidor no entregó los datos de las tarjetas (error ${resTarjetas.status}). Si acabas de pasar mucho rato sin usar el sistema, vuelve a entrar.`);
         const tarjetas = await resTarjetas.json();
         const nombresUsados = new Set();
         // Con todos los años son varias hojas por persona y tarda un buen rato: se va contando en pantalla
@@ -132,8 +133,7 @@ async function generarTarjetasMasivasZIP() {
         else { descargarBlob(contenidoZip, nombreZip); Swal.fire('¡Éxito!', 'Las tarjetas han sido organizadas por grupos y descargadas.', 'success'); }
 
     } catch (error) {
-        console.error(error);
-        if (error.name !== 'AbortError') Swal.fire('Error', 'Hubo un problema en la generación masiva.', 'error');
+        avisarFalloDescarga(error, 'No se pudieron generar las tarjetas');
     }
 }
 
@@ -213,6 +213,7 @@ async function rellenarPlantillaPersonalizada(plantillaBuffer, dataHistorial, pu
 
 // --- GENERACIÓN DE REPORTES TOTALES DE CONGREGACIÓN (S-21) ---
 async function descargarTotalesS21() {
+    if (faltanLibreriasPDF(true)) return;
     try {
         const plantillaBuffer = await obtenerPlantillaS21();
 
@@ -220,7 +221,9 @@ async function descargarTotalesS21() {
 
         const anio = getAnio();
         const res = await fetch(`/api/reportes/totales-s21?anio_servicio=${anio}`);
+        if (!res.ok) throw falloClaro(`El servidor no entregó los totales del año ${anio} (error ${res.status}). Si llevas mucho rato sin usar el sistema, vuelve a entrar.`);
         const rawData = await res.json();
+        if (!Array.isArray(rawData)) throw falloClaro('El servidor no devolvió los totales en el formato esperado. Vuelve a entrar al sistema y prueba otra vez.');
 
         // Estructura en blanco para los 12 meses
         const mesesEstructura = () => ({ SEPTIEMBRE: null, OCTUBRE: null, NOVIEMBRE: null, DICIEMBRE: null, ENERO: null, FEBRERO: null, MARZO: null, ABRIL: null, MAYO: null, JUNIO: null, JULIO: null, AGOSTO: null });
@@ -268,8 +271,7 @@ async function descargarTotalesS21() {
         else { descargarBlob(contenidoZip, nombreZip); Swal.fire('¡Éxito!', 'Los 4 reportes consolidados han sido descargados en un archivo ZIP.', 'success'); }
 
     } catch (error) {
-        console.error(error);
-        if (error.name !== 'AbortError') Swal.fire('Error', 'No se pudieron generar los reportes.', 'error');
+        avisarFalloDescarga(error, 'No se pudieron generar los totales');
     }
 }
 

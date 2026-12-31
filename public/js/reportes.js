@@ -123,6 +123,7 @@ async function iniciarRellenadoTarjeta(id) {
 
 async function ejecutarProcesoModificacion() {
     if (!publicadorIdSeleccionado) return;
+    if (faltanLibreriasPDF(false)) return;
 
     // 0. Primero se pregunta el año: uno solo o todos (una hoja por año)
     const elegido = await elegirAnioTarjetas('Descargar tarjeta S-21');
@@ -133,6 +134,7 @@ async function ejecutarProcesoModificacion() {
     try {
         // 1. Pedimos los datos al servidor
         const res = await fetch(`/api/publicador/${publicadorIdSeleccionado}/tarjeta?anio_servicio=${encodeURIComponent(elegido)}`); 
+        if (!res.ok) throw falloClaro(`El servidor no entregó los datos de la tarjeta (error ${res.status}). Si llevas mucho rato sin usar el sistema, vuelve a entrar.`);
         const data = await res.json(); 
         
         // 2. Cargamos la plantilla S-21 en blanco incluida en el proyecto
@@ -150,8 +152,7 @@ async function ejecutarProcesoModificacion() {
         if (!esMovil()) Toast.fire({ icon: 'success', title: 'Tarjeta Descargada' });
         
     } catch (error) { 
-        console.error(error);
-        Swal.fire('Error', 'No se pudo generar el PDF.', 'error'); 
+        avisarFalloDescarga(error, 'No se pudo generar la tarjeta');
     }
 }
 

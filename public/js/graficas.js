@@ -71,7 +71,7 @@ const MESES_S88 = ['SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE', 'ENERO', '
 
 async function obtenerPlantillaS88() {
     const r = await fetch('/plantillas/S-88.pdf', { cache: 'no-cache' });
-    if (!r.ok) throw new Error('No se pudo cargar la plantilla S-88 (' + r.status + ')');
+    if (!r.ok) throw falloClaro(`El servidor no entregó la plantilla oficial de la S-88 (error ${r.status}). Si llevas mucho rato con esta página abierta, recarga y vuelve a intentarlo; si sigue igual, avisa a quien administra el sistema.`);
     return await r.arrayBuffer();
 }
 
@@ -119,6 +119,7 @@ function escribirAnioEnS88(form, bloqueEntre, bloqueFin, anio, reuniones) {
 }
 
 async function descargarReporteAsistencia() {
+    if (faltanLibreriasPDF(false)) return;
     const anio = Number(getAnio());
     Swal.fire({ title: 'Generando el S-88...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
@@ -158,8 +159,7 @@ async function descargarReporteAsistencia() {
         await entregarArchivo(new Blob([bytes], { type: 'application/pdf' }), nombre, 'Registro de asistencia listo');
 
     } catch (error) {
-        console.error(error);
-        Swal.fire('Error', 'No se pudo generar el reporte. ' + (error.message || ''), 'error');
+        avisarFalloDescarga(error, 'No se pudo generar el registro de asistencia');
     }
 }
 

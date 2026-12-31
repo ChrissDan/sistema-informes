@@ -1,5 +1,53 @@
 // Base: escape HTML, token, tema, año de servicio, sesión/roles, navegación y modales
 // (script clásico: comparte el ámbito global con el resto de archivos; el orden de carga está en dashboard.html)
+// --- POR QUÉ FALLÓ UNA DESCARGA DE PDF ---
+// Armar un PDF depende de tres cosas que fallan por separado: las librerías que vienen de
+// internet (pdf-lib y JSZip), la plantilla oficial que sirve el servidor y los datos de la API.
+// Antes todas terminaban en el mismo "no se pudo", así que no había forma de saber qué revisar.
+
+// Marca un error con texto ya escrito para la persona, para no volver a traducirlo
+const falloClaro = (texto) => Object.assign(new Error(texto), { propio: true });
+
+// Las librerías se cargan desde internet: si la red las bloquea, no hay PDF posible
+function libreriasPDFQueFaltan(necesitaZip) {
+    const faltan = [];
+    if (typeof PDFLib === 'undefined') faltan.push('pdf-lib');
+    if (necesitaZip && typeof JSZip === 'undefined') faltan.push('JSZip');
+    return faltan;
+}
+
+// Devuelve true (y avisa) si falta alguna; así el botón no arranca un proceso condenado a fallar
+function faltanLibreriasPDF(necesitaZip) {
+    const faltan = libreriasPDFQueFaltan(necesitaZip);
+    if (!faltan.length) return false;
+    Swal.fire('No se puede armar el archivo',
+        `No se cargaron las herramientas que crean el PDF (${faltan.join(' y ')}). Vienen de internet, así que casi siempre es la conexión o un bloqueador de la red. Recarga la página y vuelve a intentarlo.`,
+        'error');
+    return true;
+}
+
+// Traduce el fallo a algo que se pueda leer y actuar en consecuencia
+function explicarFalloDescarga(error) {
+    if (error && error.propio) return error.message;
+    const msg = String((error && error.message) || error || '');
+    if (/plantilla/i.test(msg)) {
+        const cod = (msg.match(/\((\d+)\)/) || [])[1];
+        return `El servidor no entregó la plantilla oficial${cod ? ' (error ' + cod + ')' : ''}. Si llevas mucho rato con esta página abierta, recarga y vuelve a intentarlo; si sigue igual, avisa a quien administra el sistema.`;
+    }
+    if (navigator.onLine === false) return 'No hay conexión a internet. Vuelve a intentarlo cuando se recupere.';
+    if (/Failed to fetch|NetworkError|Load failed|ERR_/i.test(msg)) return 'Se cortó la conexión mientras se armaba el archivo. Comprueba internet y vuelve a intentarlo.';
+    if (/PDFLib|JSZip|is not defined/i.test(msg)) return 'No se cargaron las herramientas que crean el PDF (vienen de internet). Recarga la página y vuelve a intentarlo.';
+    if (/JSON|Unexpected token/i.test(msg)) return 'El servidor respondió algo que no se entiende. Vuelve a entrar al sistema y prueba otra vez.';
+    return `Fallo inesperado: ${msg || 'sin más detalle'}. Pasa este texto a quien administra el sistema.`;
+}
+
+// Avisa del fallo sin molestar cuando la persona simplemente canceló
+function avisarFalloDescarga(error, titulo) {
+    console.error(error);
+    if (error && error.name === 'AbortError') return;
+    Swal.fire(titulo || 'No se pudo generar el archivo', explicarFalloDescarga(error), 'error');
+}
+
 // --- Escape de HTML para todo dato de usuario que se inserte con innerHTML ---
 // Selector de archivo PDF compatible con Android/iOS (showOpenFilePicker solo existe en Chrome de escritorio).
 // Debe llamarse directamente desde un clic del usuario. Si el usuario cancela, rechaza con AbortError.
