@@ -1198,13 +1198,12 @@
              Cada casa se guarda al momento, así que se puede cerrar y seguir después. -->
         <div id="formNoCasa" class="nc-panel">
             <div class="nc-cabecera">
-                <div><label for="ncGrupoFecha">Fecha</label><input type="date" id="ncGrupoFecha" onchange="cambiarLugarNoCasa(false)"></div>
-                <div><label for="ncGrupoTerritorio">Territorio</label><select id="ncGrupoTerritorio" onchange="cambiarLugarNoCasa(true)"><option value="">—</option></select></div>
-                <div><label for="ncGrupoManzana">Manzana</label><select id="ncGrupoManzana" onchange="cambiarLugarNoCasa(false)"><option value="">—</option></select></div>
+                <div><label for="ncGrupoFecha">Fecha</label><input type="date" id="ncGrupoFecha" onchange="cambiarLugarNoCasa()"></div>
+                <div><label for="ncGrupoTerritorio">Territorio</label><select id="ncGrupoTerritorio" onchange="cambiarLugarNoCasa()"><option value="">—</option></select></div>
             </div>
             <p class="nc-resumen" id="ncResumen"></p>
             <div id="ncCalles"></div>
-            <button type="button" class="btn-cancel nc-agregar-calle" data-perm="servicio.no_en_casa" onclick="agregarCalleNoCasa()"><i class="fa-solid fa-plus"></i> Agregar calle</button>
+            <button type="button" class="btn-cancel nc-agregar-calle" data-perm="servicio.no_en_casa" onclick="agregarManzanaNoCasa()"><i class="fa-solid fa-plus"></i> Agregar manzana</button>
             <div id="ncTerminar"></div>
             <p class="nc-aviso"><i class="fa-solid fa-circle-check"></i> Cada dirección se guarda al anotarla: puedes cerrar y seguir después.</p>
         </div>

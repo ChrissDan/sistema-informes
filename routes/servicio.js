@@ -164,9 +164,10 @@ function validar({ campos, revisar }, body) {
     return error ? { error } : { datos: d };
 }
 
-// Un registro de "no en casa" son todas las direcciones del mismo día, territorio y manzana
-const LUGAR = 'usuario_id = ? AND fecha = ? AND territorio = ? AND manzana = ?';
-const datosLugar = (usuarioId, d) => [usuarioId, d.fecha, String(d.territorio ?? ''), String(d.manzana ?? '')];
+// Un registro de "no en casa" son todas las direcciones del mismo día y territorio
+// (dentro van sus manzanas, y en cada manzana sus calles con sus casas)
+const LUGAR = 'usuario_id = ? AND fecha = ? AND territorio = ?';
+const datosLugar = (usuarioId, d) => [usuarioId, d.fecha, String(d.territorio ?? '')];
 async function registroTerminado(usuarioId, d) {
     const [[g]] = await pool.query(`SELECT MIN(terminado) AS t FROM no_en_casa WHERE ${LUGAR}`, datosLugar(usuarioId, d));
     return Number(g && g.t) === 1 ? 1 : 0;

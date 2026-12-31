@@ -1632,12 +1632,18 @@ html[data-theme="dark"] .srv-priv-etiqueta { background: #ededed; color: #000; }
 }
 
 /* "No en casa": panel para anotar un lugar (fecha, territorio y manzana) con sus calles y casas */
-.nc-cabecera { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.nc-cabecera { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .nc-cabecera > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .nc-panel label { font-size: 0.78rem; font-weight: 600; color: #27272a; }
 .nc-panel input, .nc-panel select, .nc-panel textarea { width: 100%; min-width: 0; margin: 0; }
 .nc-resumen { margin: 0 0 12px; font-size: 0.82rem; color: var(--text-muted); }
 .nc-aviso { margin: 10px 0 0; font-size: 0.78rem; color: var(--text-muted); text-align: center; }
+.nc-manzana { border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px; margin-bottom: 14px; }
+.nc-manzana-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.nc-manzana-eti { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.nc-panel .nc-manzana-sel { flex: 1; width: auto; min-width: 70px; margin: 0; font-weight: 600; }
+.nc-manzana-cuenta { flex: none; font-size: 0.74rem; color: var(--text-muted); white-space: nowrap; }
+.nc-mas-calle { margin-top: 2px; }
 .nc-calle { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
 .nc-calle-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .nc-calle-cab .nc-calle-nombre { flex: 1; min-width: 0; font-weight: 600; }
@@ -1663,6 +1669,7 @@ html[data-theme="dark"] .srv-priv-etiqueta { background: #ededed; color: #000; }
 .nc-fecha { font-size: 0.78rem; font-weight: 600; min-height: 1.1em; color: var(--text-muted); }
 .nc-casa-form > .nc-form-botones { display: flex; flex-direction: row; gap: 8px; }
 .nc-form-botones button { flex: 1; margin: 0; min-height: 44px; }
+html[data-theme="dark"] .nc-manzana { border-color: #3f3f46; }
 html[data-theme="dark"] .nc-panel label { color: #ededed; }
 html[data-theme="dark"] .nc-check input[type="checkbox"] { accent-color: #ededed; }
 html[data-theme="dark"] .nc-mas, html[data-theme="dark"] .nc-gps { background: transparent; color: #ededed; }
@@ -1685,7 +1692,11 @@ html[data-theme="dark"] .nc-mas:hover, html[data-theme="dark"] .nc-gps:hover { b
 .nc-reg-botones { display: flex; gap: 8px; margin-top: 10px; }
 .nc-reg-botones button { flex: 1; margin: 0; min-height: 42px; font-size: 0.78rem; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .nc-reg-casas { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
-.nc-reg-calle { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); margin: 6px 0 8px; }
+.nc-reg-manzana { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; font-weight: 700; margin: 12px 0 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.nc-reg-casas > .nc-reg-manzana:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+.nc-reg-manzana .nc-reg-cuenta { margin-left: auto; font-size: 0.76rem; font-weight: 600; color: var(--text-muted); }
+.nc-reg-calle { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); margin: 6px 0 8px; padding-left: 14px; }
+.nc-reg-manzana .srv-check, .nc-reg-calle .srv-check { flex: none; }
 .nc-reg-casas .srv-item { background: var(--bg-suave, transparent); }
 .nc-terminar { width: 100%; margin: 10px 0 0; min-height: 44px; }
 html[data-theme="dark"] .nc-reg-abrir, html[data-theme="dark"] .nc-reg-abrir:hover { background: transparent; border: none; color: #ededed; }
@@ -1738,10 +1749,8 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
     #formHoras > .col-span-1 { grid-column: span 1; }
 }
 
-/* "No en casa": en el teléfono la fecha va sola y los dos desplegables debajo (antes salían cortados) */
+/* "No en casa": en el teléfono la fecha y el territorio comparten fila (las manzanas van dentro) */
 @media (max-width: 600px) {
-    .nc-cabecera { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .nc-cabecera > div:first-child { grid-column: 1 / -1; }
     #formNoCasa input[type="date"] { font-size: 16px; padding: 0 10px; }
     #formNoCasa input[type="date"]::-webkit-calendar-picker-indicator { display: inline-block; }
 }
