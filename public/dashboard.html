@@ -807,16 +807,28 @@
                                 <i class="fa-solid fa-plus-circle"></i> 2. Agregar Turno / Salida al Programa
                             </div>
                             <div class="col-span-1 prog-edit-only">
-                                <label>Día</label>
-                                <select id="progDia">
-                                    <option value="Viernes">Viernes</option>
-                                    <option value="Sábado">Sábado</option>
-                                    <option value="Domingo">Domingo</option>
-                                    <option value="Lunes">Lunes</option>
-                                    <option value="Martes">Martes</option>
-                                    <option value="Miércoles">Miércoles</option>
-                                    <option value="Jueves">Jueves</option>
-                                </select>
+                                <label>Día <span class="label-hint" id="progDiaPista">(puedes añadir un 2° día con los mismos territorios)</span></label>
+                                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;" id="progDiasGrid">
+                                    <select id="progDia">
+                                        <option value="Viernes">Viernes</option>
+                                        <option value="Sábado">Sábado</option>
+                                        <option value="Domingo">Domingo</option>
+                                        <option value="Lunes">Lunes</option>
+                                        <option value="Martes">Martes</option>
+                                        <option value="Miércoles">Miércoles</option>
+                                        <option value="Jueves">Jueves</option>
+                                    </select>
+                                    <select id="progDia2" title="Mismos territorios también este día: se agrega una segunda fila">
+                                        <option value="">-- Sin 2° día --</option>
+                                        <option value="Viernes">y Viernes</option>
+                                        <option value="Sábado">y Sábado</option>
+                                        <option value="Domingo">y Domingo</option>
+                                        <option value="Lunes">y Lunes</option>
+                                        <option value="Martes">y Martes</option>
+                                        <option value="Miércoles">y Miércoles</option>
+                                        <option value="Jueves">y Jueves</option>
+                                    </select>
+                                </div>
                             </div>
                             <div class="col-span-1 prog-edit-only">
                                 <label>Turno y Hora <span class="label-hint">(Elige turno o ajusta hora)</span></label>

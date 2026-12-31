@@ -473,6 +473,24 @@ function insertarFilaProgramaOrdenada(fila) {
     return pos;
 }
 
+// Los días que cubre la salida del formulario: el principal y, si se eligió, un segundo
+function diasDeLaSalidaPrograma(principal) {
+    const segundo = document.getElementById('progDia2')?.value || '';
+    return segundo && segundo !== principal ? [principal, segundo] : [principal];
+}
+
+// Al editar se cambia UNA fila, así que el 2° día no tiene sentido y se esconde
+function mostrarSegundoDiaPrograma(mostrar) {
+    const sel = document.getElementById('progDia2');
+    const grid = document.getElementById('progDiasGrid');
+    const pista = document.getElementById('progDiaPista');
+    if (!sel || !grid) return;
+    if (!mostrar) sel.value = '';
+    sel.style.display = mostrar ? '' : 'none';
+    grid.style.gridTemplateColumns = mostrar ? '1fr 1fr' : '1fr';
+    if (pista) pista.style.display = mostrar ? '' : 'none';
+}
+
 function agregarFilaPrograma() {
     const datos = leerFormularioFilaPrograma();
     if (!datos) return;
@@ -489,8 +507,11 @@ function agregarFilaPrograma() {
         salirModoEdicionPrograma();
         Toast.fire({ icon: 'success', title: `Fila #${n} actualizada` });
     } else {
-        const pos = insertarFilaProgramaOrdenada({ id: String(Date.now()) + Math.floor(Math.random() * 1000), ...datos });
-        Toast.fire({ icon: 'success', title: `Agregado en el lugar ${pos + 1}: ${datos.dia} (${datos.hora}) · T: ${datos.territorios}` });
+        // Los mismos territorios pueden salir dos días (p. ej. sábado y domingo por grupos):
+        // se crea una fila por día, cada una en su lugar cronológico.
+        const dias = diasDeLaSalidaPrograma(datos.dia);
+        dias.forEach((dia, i) => insertarFilaProgramaOrdenada({ id: String(Date.now()) + i + Math.floor(Math.random() * 1000), ...datos, dia }));
+        Toast.fire({ icon: 'success', title: `Agregado ${dias.join(' y ')} (${datos.hora}) · T: ${datos.territorios}` });
     }
     renderTablaProgramaPreview();
     programarGuardadoPrograma();
@@ -503,6 +524,7 @@ function editarFilaPrograma(idx) {
     progEditIdx = idx;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    mostrarSegundoDiaPrograma(false);
     set('progDia', f.dia);
     asegurarOpcionSelect(document.getElementById('progTurno'), f.turno);
     set('progTurno', f.turno);
@@ -541,6 +563,7 @@ function editarFilaPrograma(idx) {
 // Vuelve el formulario al modo "agregar" (sin tocar la tabla)
 function salirModoEdicionPrograma() {
     progEditIdx = -1;
+    mostrarSegundoDiaPrograma(true);
     const btn = document.getElementById('btnAgregarFilaProg');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar al Programa';
     const cancelar = document.getElementById('btnCancelarEdicionProg'); if (cancelar) cancelar.style.display = 'none';
