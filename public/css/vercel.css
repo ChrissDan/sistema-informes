@@ -2010,3 +2010,14 @@ html[data-theme="dark"] .rep-sub, html[data-theme="dark"] .rep-asig-dia, html[da
 .prog-reparto-aviso { font-size: 0.78rem; color: #0a7d33; margin-top: 6px; }
 .prog-reparto-aviso:empty { display: none; }
 html[data-theme="dark"] .prog-reparto-aviso { color: #4ade80; }
+
+/* Territorio que otro conductor ya tiene en el reparto: en rojo dentro de la lista,
+   en el selector ya cerrado, y repetido en un aviso aparte porque el desplegable
+   nativo del teléfono a veces ignora el color de las opciones. */
+option.prog-op-ocupado { color: #dc2626; font-weight: 700; }
+select.prog-sel-ocupado { color: #dc2626; font-weight: 700; border-color: #dc2626; background-color: #fef2f2; }
+.prog-ocupado-aviso { font-size: 0.78rem; color: #b91c1c; font-weight: 600; margin-top: -2px; }
+.prog-ocupado-aviso:empty { display: none; }
+html[data-theme="dark"] option.prog-op-ocupado { color: #f87171; }
+html[data-theme="dark"] select.prog-sel-ocupado { color: #f87171 !important; border-color: #f87171 !important; background: rgba(248, 113, 113, 0.12) !important; }
+html[data-theme="dark"] .prog-ocupado-aviso { color: #fca5a5; }

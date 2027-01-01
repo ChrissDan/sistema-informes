@@ -143,41 +143,76 @@ function territoriosAledanosPrograma(nombre) {
     return candidatos.map(c => c.t);
 }
 
-function opcionTerritorioPrograma(t) {
+// Los territorios que otro conductor tiene en el reparto y todavía no termina.
+// Los del conductor que se está programando no cuentan: esos sí le tocan.
+function territoriosDeOtrosPrograma(nombre) {
+    const mapa = typeof territoriosEnManos === 'function' ? territoriosEnManos() : new Map();
+    if (!nombre) return mapa;
+    const ajenos = new Map();
+    for (const [numero, quien] of mapa) if (quien !== nombre) ajenos.set(numero, quien);
+    return ajenos;
+}
+
+function opcionTerritorioPrograma(t, ajenos) {
     const enCurso = t.estado_actual === 'INICIO' || t.estado_actual === 'AVANCE';
     const { faltantes } = obtenerManzanasFaltantesTerritorio(t);
     const infoExtra = enCurso
         ? `⚡ En curso — Faltan manz: ${faltantes.join(', ')}`
         : `Manz. 1 a ${t.cantidad_manzanas} (${t.estado_actual})`;
-    return `<option value="${esc(t.numero)}" data-id="${t.id}">Territorio ${esc(t.numero)} · ${infoExtra}</option>`;
+    // El que ya lleva otro va en rojo, y con un símbolo delante porque el color de las
+    // opciones no siempre se respeta en el desplegable del teléfono.
+    const lleva = ajenos ? ajenos.get(String(t.numero)) : '';
+    const marca = lleva ? ` class="prog-op-ocupado" data-ocupado="${esc(lleva)}"` : '';
+    const cola = lleva ? ` · lo lleva ${esc(lleva)}` : '';
+    return `<option value="${esc(t.numero)}" data-id="${t.id}"${marca}>${lleva ? '⛔ ' : ''}Territorio ${esc(t.numero)} · ${infoExtra}${cola}</option>`;
 }
 
 // Al elegir conductor no se rellena nada: solo se reordena el selector para que arriba
 // salgan los aledaños libres a lo que ese conductor tiene asignado.
 function ordenarTerritoriosPrograma(nombre) {
     const porNumero = (a, b) => (progNumeroTerr(a.numero) || 0) - (progNumeroTerr(b.numero) || 0);
+    const ajenos = territoriosDeOtrosPrograma(nombre);
+    const opcion = (t) => opcionTerritorioPrograma(t, ajenos);
     let html = '';
     if (!nombre) {
-        html = [...cacheTerritorios].sort(porNumero).map(opcionTerritorioPrograma).join('');
+        html = [...cacheTerritorios].sort(porNumero).map(opcion).join('');
     } else {
         const suyos = (typeof territoriosDelConductor === 'function' ? territoriosDelConductor(nombre) : []).map(String);
         const aledanos = territoriosAledanosPrograma(nombre);
-        const enManos = typeof territoriosEnManos === 'function' ? territoriosEnManos() : new Map();
         const usados = new Set([...suyos, ...aledanos.map(t => String(t.numero))]);
         const resto = [...cacheTerritorios].filter(t => !usados.has(String(t.numero))).sort(porNumero);
-        const grupo = (titulo, lista) => (lista.length ? `<optgroup label="${esc(titulo)}">${lista.map(opcionTerritorioPrograma).join('')}</optgroup>` : '');
+        const grupo = (titulo, lista) => (lista.length ? `<optgroup label="${esc(titulo)}">${lista.map(opcion).join('')}</optgroup>` : '');
         html = grupo('Aledaños libres a los suyos', aledanos)
             + grupo('Los que tiene asignados', suyos.map(n => cacheTerritorios.find(t => String(t.numero) === n)).filter(Boolean))
-            + grupo('Los demás sin asignar', resto.filter(t => !enManos.has(String(t.numero))))
-            + grupo('Los lleva otro conductor', resto.filter(t => enManos.has(String(t.numero))));
+            + grupo('Los demás sin asignar', resto.filter(t => !ajenos.has(String(t.numero))))
+            + grupo('Los lleva otro conductor', resto.filter(t => ajenos.has(String(t.numero))));
     }
     [['progTerritorio', '-- Seleccionar territorio --'], ['progTerritorio2', '-- Ninguno --'], ['progTerritorio3', '-- Ninguno --']].forEach(([id, vacio]) => {
         const sel = document.getElementById(id);
         if (!sel) return;
         const antes = sel.value;
-        sel.innerHTML = `<option value="">${vacio}</option>` + html;
+        sel.innerHTML = `<option value="">${esc(vacio)}</option>` + html;
         sel.value = [...sel.options].some(o => o.value === antes) ? antes : '';
     });
+    marcarTerritoriosOcupadosPrograma();
+}
+
+// El selector ya cerrado también se pinta de rojo: si no, el aviso se pierde al elegir.
+function marcarTerritoriosOcupadosPrograma() {
+    const ocupados = [];
+    ['progTerritorio', 'progTerritorio2', 'progTerritorio3'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const quien = sel.options[sel.selectedIndex]?.dataset.ocupado || '';
+        sel.classList.toggle('prog-sel-ocupado', Boolean(quien));
+        if (quien) ocupados.push(`T-${sel.value} (${quien})`);
+    });
+    const aviso = document.getElementById('progOcupadoAviso');
+    if (aviso) {
+        aviso.innerHTML = ocupados.length
+            ? `<i class="fa-solid fa-triangle-exclamation"></i> Ya está${ocupados.length > 1 ? 'n' : ''} asignado${ocupados.length > 1 ? 's' : ''} a otro conductor: <strong>${ocupados.map(esc).join(' · ')}</strong>`
+            : '';
+    }
 }
 
 // Aviso de apoyo: qué lleva ese conductor y qué tiene al lado todavía libre
@@ -543,6 +578,7 @@ function editarFilaPrograma(idx) {
     set('progConductor', f.conductor);
     set('progConductorTel', soloDigitosTel(f.telefono));
     avisarAsignadoPrograma(f.conductor || '');
+    marcarTerritoriosOcupadosPrograma();                         // los territorios de la fila, en rojo si los lleva otro
 
     const btn = document.getElementById('btnAgregarFilaProg');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar cambios';
