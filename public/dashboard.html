@@ -868,15 +868,15 @@
 
                             <div class="col-span-1 prog-edit-only">
                                 <label>Territorio Principal</label>
-                                <select id="progTerritorio" onchange="cargarManzanasProgramaSelect(); marcarTerritoriosOcupadosPrograma();"></select>
+                                <select id="progTerritorio" onchange="cargarManzanasProgramaSelect(); refrescarTerritoriosPrograma();"></select>
                             </div>
                             <div class="col-span-1 prog-edit-only">
                                 <label>2° Territorio <span class="label-hint">(Opcional)</span></label>
-                                <select id="progTerritorio2" onchange="marcarTerritoriosOcupadosPrograma()"></select>
+                                <select id="progTerritorio2" onchange="refrescarTerritoriosPrograma()"></select>
                             </div>
                             <div class="col-span-1 prog-edit-only">
                                 <label>3° Territorio <span class="label-hint">(Opcional, ej: T: 32, 33, 34)</span></label>
-                                <select id="progTerritorio3" onchange="marcarTerritoriosOcupadosPrograma()"></select>
+                                <select id="progTerritorio3" onchange="refrescarTerritoriosPrograma()"></select>
                             </div>
                             <div class="col-span-2 prog-edit-only prog-ocupado-aviso" id="progOcupadoAviso"></div>
 

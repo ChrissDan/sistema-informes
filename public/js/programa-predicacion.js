@@ -153,48 +153,65 @@ function territoriosDeOtrosPrograma(nombre) {
     return ajenos;
 }
 
-function opcionTerritorioPrograma(t, ajenos) {
+// Los vecinos por numeración de los territorios ya elegidos en la fila.
+// Sirve para el 2º y el 3er selector: al elegir el 23, el 22 y el 24 quedan señalados.
+function vecinosDeElegidosPrograma(idQueSeArma) {
+    const vecinos = new Map();
+    const elegidos = ['progTerritorio', 'progTerritorio2', 'progTerritorio3']
+        .filter(id => id !== idQueSeArma)
+        .map(id => progNumeroTerr(document.getElementById(id)?.value || ''))
+        .filter(n => n !== null);
+    for (const n of elegidos) {
+        for (const vecino of [n - 1, n + 1]) {
+            const t = cacheTerritorios.find(x => progNumeroTerr(x.numero) === vecino);
+            if (!t || elegidos.includes(vecino) || vecinos.has(String(t.numero))) continue;
+            vecinos.set(String(t.numero), 'T-' + n);
+        }
+    }
+    return vecinos;
+}
+
+function opcionTerritorioPrograma(t, ajenos, vecinos) {
     const enCurso = t.estado_actual === 'INICIO' || t.estado_actual === 'AVANCE';
     const { faltantes } = obtenerManzanasFaltantesTerritorio(t);
     const infoExtra = enCurso
         ? `⚡ En curso — Faltan manz: ${faltantes.join(', ')}`
         : `Manz. 1 a ${t.cantidad_manzanas} (${t.estado_actual})`;
-    // El que ya lleva otro va en rojo, y con un símbolo delante porque el color de las
-    // opciones no siempre se respeta en el desplegable del teléfono.
     const lleva = ajenos ? ajenos.get(String(t.numero)) : '';
-    const marca = lleva ? ` class="prog-op-ocupado" data-ocupado="${esc(lleva)}"` : '';
-    const cola = lleva ? ` · lo lleva ${esc(lleva)}` : '';
-    return `<option value="${esc(t.numero)}" data-id="${t.id}"${marca}>${lleva ? '⛔ ' : ''}Territorio ${esc(t.numero)} · ${infoExtra}${cola}</option>`;
+    const vecinoDe = vecinos ? vecinos.get(String(t.numero)) : '';
+    // El color: que lo lleve otro manda sobre todo; después el vecino, que es el que se busca;
+    // y al final el que está empezado. Un símbolo acompaña al color, porque el desplegable
+    // nativo del teléfono a veces lo ignora.
+    const clase = lleva ? 'prog-op-ocupado' : (vecinoDe ? 'prog-op-aledano' : (enCurso ? 'prog-op-curso' : ''));
+    const simbolo = lleva ? '⛔ ' : (vecinoDe ? '⬅ ' : '');
+    const cola = lleva ? ` · lo lleva ${esc(lleva)}` : (vecinoDe ? ` · aledaño al ${esc(vecinoDe)}` : '');
+    const datos = (clase ? ` class="${clase}"` : '')
+        + (lleva ? ` data-ocupado="${esc(lleva)}"` : '')
+        + (vecinoDe ? ` data-aledano="${esc(vecinoDe)}"` : '');
+    return `<option value="${esc(t.numero)}" data-id="${t.id}"${datos}>${simbolo}Territorio ${esc(t.numero)} · ${infoExtra}${cola}</option>`;
 }
 
-// Al elegir conductor no se rellena nada: solo se reordena el selector para que arriba
-// salgan los aledaños libres a lo que ese conductor tiene asignado.
+// Un solo listado corrido, del menor al mayor, sin secciones. Lo que cambia es el color:
+// rojo el que lleva otro conductor, ámbar el empezado, y verde el vecino de lo ya elegido.
 function ordenarTerritoriosPrograma(nombre) {
     const porNumero = (a, b) => (progNumeroTerr(a.numero) || 0) - (progNumeroTerr(b.numero) || 0);
     const ajenos = territoriosDeOtrosPrograma(nombre);
-    const opcion = (t) => opcionTerritorioPrograma(t, ajenos);
-    let html = '';
-    if (!nombre) {
-        html = [...cacheTerritorios].sort(porNumero).map(opcion).join('');
-    } else {
-        const suyos = (typeof territoriosDelConductor === 'function' ? territoriosDelConductor(nombre) : []).map(String);
-        const aledanos = territoriosAledanosPrograma(nombre);
-        const usados = new Set([...suyos, ...aledanos.map(t => String(t.numero))]);
-        const resto = [...cacheTerritorios].filter(t => !usados.has(String(t.numero))).sort(porNumero);
-        const grupo = (titulo, lista) => (lista.length ? `<optgroup label="${esc(titulo)}">${lista.map(opcion).join('')}</optgroup>` : '');
-        html = grupo('Aledaños libres a los suyos', aledanos)
-            + grupo('Los que tiene asignados', suyos.map(n => cacheTerritorios.find(t => String(t.numero) === n)).filter(Boolean))
-            + grupo('Los demás sin asignar', resto.filter(t => !ajenos.has(String(t.numero))))
-            + grupo('Los lleva otro conductor', resto.filter(t => ajenos.has(String(t.numero))));
-    }
-    [['progTerritorio', '-- Seleccionar territorio --'], ['progTerritorio2', '-- Ninguno --'], ['progTerritorio3', '-- Ninguno --']].forEach(([id, vacio]) => {
+    const lista = [...cacheTerritorios].sort(porNumero);
+    [['progTerritorio', '-- Seleccionar territorio --'], ['progTerritorio2', '-- Ninguno --'], ['progTerritorio3', '-- Ninguno --']].forEach(([id, vacio], i) => {
         const sel = document.getElementById(id);
         if (!sel) return;
         const antes = sel.value;
-        sel.innerHTML = `<option value="">${esc(vacio)}</option>` + html;
+        // En el principal no hay de qué ser vecino todavía; en el 2º y el 3º, sí.
+        const vecinos = i === 0 ? null : vecinosDeElegidosPrograma(id);
+        sel.innerHTML = `<option value="">${esc(vacio)}</option>` + lista.map(t => opcionTerritorioPrograma(t, ajenos, vecinos)).join('');
         sel.value = [...sel.options].some(o => o.value === antes) ? antes : '';
     });
     marcarTerritoriosOcupadosPrograma();
+}
+
+// Al cambiar cualquiera de los tres hay que repintar: los vecinos son otros.
+function refrescarTerritoriosPrograma() {
+    ordenarTerritoriosPrograma(document.getElementById('progConductor')?.value || '');
 }
 
 // El selector ya cerrado también se pinta de rojo: si no, el aviso se pierde al elegir.
@@ -578,7 +595,7 @@ function editarFilaPrograma(idx) {
     set('progConductor', f.conductor);
     set('progConductorTel', soloDigitosTel(f.telefono));
     avisarAsignadoPrograma(f.conductor || '');
-    marcarTerritoriosOcupadosPrograma();                         // los territorios de la fila, en rojo si los lleva otro
+    refrescarTerritoriosPrograma();                              // colores al día: lo de otro en rojo, los vecinos en verde
 
     const btn = document.getElementById('btnAgregarFilaProg');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar cambios';
