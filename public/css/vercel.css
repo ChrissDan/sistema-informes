@@ -76,7 +76,7 @@ label { font-size: 0.8rem; font-weight: 500; color: #444; }
     border-bottom: 1px solid var(--border);
     font-size: 0.95rem; font-weight: 600; letter-spacing: -0.02em; color: #000;
 }
-.sidebar-header i { color: #fff; background: #000; width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; }
+.sidebar-header > i { color: #fff; background: #000; width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; }
 
 .nav-links { padding: 14px 12px; gap: 2px; }
 .nav-links a {
@@ -335,7 +335,7 @@ html[data-theme="dark"] .btn-theme-toggle:hover { background: #1c1c1c; border-co
 /* Sidebar */
 html[data-theme="dark"] .sidebar { background: #0a0a0a; color: #ededed; border-right-color: var(--border); }
 html[data-theme="dark"] .sidebar-header { border-bottom-color: var(--border); color: #ededed; }
-html[data-theme="dark"] .sidebar-header i { background: #ededed; color: #000; }
+html[data-theme="dark"] .sidebar-header > i { background: #ededed; color: #000; }
 html[data-theme="dark"] .nav-links a { color: #a1a1a1; }
 html[data-theme="dark"] .nav-links a i { color: #666; }
 html[data-theme="dark"] .nav-links a:hover { background: #141414; color: #ededed; }
@@ -1888,8 +1888,11 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
 
 /* ==========================================================================
    MENÚ LATERAL REPLEGABLE
-   En el teléfono el menú ya se abre y se cierra con el botón de las barras,
-   así que replegarlo solo tiene sentido en pantallas anchas.
+   La hamburguesa vive DENTRO del menú, al final de su cabecera. Replegado se queda
+   ella sola y centrada: el cuadrito del logo se aparta, porque en 68 px no caben los dos
+   y sin botón no habría forma de volver a desplegarlo.
+   En el teléfono el menú se abre y se cierra con el botón de las barras de la barra
+   superior, así que replegarlo solo tiene sentido en pantallas anchas.
    ========================================================================== */
 .sidebar-plegar { display: none; }
 
@@ -1899,16 +1902,18 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
         width: 38px; height: 38px; flex: 0 0 38px; padding: 0;
         background: transparent; border: 1px solid transparent; border-radius: 8px;
         color: #666; font-size: 0.95rem; cursor: pointer; transition: background .15s, color .15s;
+        margin-left: auto;                      /* al final de la cabecera, tras el rótulo */
     }
     .sidebar-plegar:hover { background: #f1f1f1; color: #000; }
-    .sidebar-plegar i { transition: transform .25s ease; }
 
     .sidebar { transition: width .25s ease; overflow: hidden; }
     body.sidebar-plegado .sidebar { width: 68px; }
 
     /* Al replegar queda solo la columna de iconos */
-    body.sidebar-plegado .sidebar-header { padding: 0; justify-content: center; }
+    body.sidebar-plegado .sidebar-header { padding: 0; justify-content: center; gap: 0; }
     body.sidebar-plegado #sidebarTitle { display: none; }
+    body.sidebar-plegado .sidebar-header > i { display: none; }
+    body.sidebar-plegado .sidebar-plegar { margin-left: 0; }
     body.sidebar-plegado .nav-links { padding: 14px 8px; overflow-x: hidden; }
     body.sidebar-plegado .nav-links a,
     body.sidebar-plegado .nav-seccion { justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
@@ -1924,9 +1929,6 @@ html[data-theme="dark"] .srv-filtros-n { background: #ededed; color: #000; }
     body.sidebar-plegado .user-info > div:not(.user-avatar) { display: none; }
     body.sidebar-plegado .btn-logout { padding: 10px 0; gap: 0; }
     body.sidebar-plegado .btn-logout span { display: none; }
-
-    /* La flecha del botón apunta al lado al que va a mover el menú */
-    body.sidebar-plegado .sidebar-plegar i { transform: rotate(180deg); }
 }
 
 html[data-theme="dark"] .sidebar-plegar { color: #a1a1a1; }
