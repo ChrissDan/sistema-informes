@@ -10,6 +10,14 @@ const router = express.Router();
 const TIPOS = ['VIE_DOM', 'DOM_JUE', 'LUN_DOM'];
 const DIAS = ['Viernes', 'Sábado', 'Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves'];
 const txt = (v, max) => String(v ?? '').trim().slice(0, max);
+
+// Una salida puede cubrir dos jornadas con los mismos territorios: el día llega como
+// "Sábado y Domingo" y se guarda así, en una sola fila. Cualquier otra cosa vuelve a Viernes.
+function diaPrograma(valor) {
+    const partes = String(valor ?? '').split(' y ').map((x) => x.trim()).filter(Boolean);
+    if (partes.length < 1 || partes.length > 2 || !partes.every((d) => DIAS.includes(d))) return 'Viernes';
+    return partes[1] && partes[1] !== partes[0] ? `${partes[0]} y ${partes[1]}` : partes[0];
+}
 const fechaOVacio = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
 
 function sanearPrograma(b) {
@@ -17,7 +25,7 @@ function sanearPrograma(b) {
     if (b.filas.length > 60) return { error: 'El programa no puede tener más de 60 filas.' };
     const filas = b.filas.map((f) => ({
         id: txt(f.id, 40),
-        dia: DIAS.includes(f.dia) ? f.dia : 'Viernes',
+        dia: diaPrograma(f.dia),
         turno: txt(f.turno, 60),
         hora: txt(f.hora, 20),
         grupo: txt(f.grupo, 3) || 'T',
